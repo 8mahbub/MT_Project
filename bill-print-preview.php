@@ -80,6 +80,15 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .bp-print-words{overflow-wrap:anywhere}
         .bp-print-note-label{font-weight:700;margin-top:8px}
         .bp-print-vat-note{text-align:left;font-style:normal}
+        .bp-print-items tfoot td:first-child,.bp-print-items tfoot td:last-child{text-align:right;white-space:nowrap;overflow-wrap:normal}
+        .bp-print-letterhead-space{box-sizing:border-box}
+        .bp-bill-signatures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:28px;break-inside:avoid}
+        .bp-bill-signature{display:flex;min-width:0}
+        .bp-signature-0{justify-content:flex-start}.bp-signature-1{justify-content:center}.bp-signature-2{justify-content:flex-end}
+        .bp-bill-signature-line{display:grid;border-top:1px solid #475467;padding-top:4px;text-align:center}
+        .bp-signature-size{grid-area:1/1;visibility:hidden}
+        .bp-signature-caption{grid-area:1/1}
+
     </style>
 </head>
 <body class="bill-preview-source">
@@ -95,6 +104,9 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
                 <label>Paper size<select data-paper><option value="a4">A4</option><option value="letter">Letter</option><option value="legal">Legal</option></select></label>
                 <label>Orientation<select data-orientation><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
                 <label>Margins (mm)<input data-margin type="text" value="10" placeholder="10 or 10,20,5,8"></label>
+                <label class="bp-preview-page-toggle"><input type="checkbox" data-letterhead checked> Print letterhead</label>
+                <label>Letterhead space (mm)<input type="number" min="0" max="100" step="1" data-letterhead-space value="30" style="width:76px;height:34px"></label>
+                <label class="bp-preview-page-toggle"><input type="checkbox" data-signatures checked> Signatures</label>
                 <label class="bp-vat-toggle" hidden><input type="checkbox" data-vat-breakdown> VAT breakdown</label>
                 <div class="bp-preview-scale"><span>Text size</span><button type="button" data-down aria-label="Decrease text size">−</button><strong data-scale>100%</strong><button type="button" data-up aria-label="Increase text size">+</button></div>
                 <label class="bp-preview-page-toggle"><input type="checkbox" data-page-numbers checked> Page numbers</label>
@@ -111,6 +123,6 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.billPreviewId=<?= $billId ?>;window.billCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.billCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/bill-print-preview.js?v=8" defer></script>
+    <script src="assets/js/bill-print-preview.js?v=9" defer></script>
 </body>
 </html>
