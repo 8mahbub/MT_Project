@@ -102,17 +102,32 @@
         const taka=Math.floor(paisa/100),fraction=paisa%100;
         return 'Taka '+words(taka)+(fraction?' and '+words(fraction)+' Paisa':'')+' Only';
     }
-    function signatures(amounts){
-        const box=document.createElement('div');box.className='bp-print-summary';
-        const included=Number(challan.vat_included)===1;
-        const addRow=(label,cents)=>{const row=document.createElement('div');row.className='bp-print-total';const name=document.createElement('span');name.textContent=label;const amount=document.createElement('strong');amount.textContent=money(cents/100);row.append(name,amount);box.append(row);};
+    function totalsFooter(table,amounts){
+        const foot=table.createTFoot();
+        const addRow=(label,cents)=>{
+            const row=foot.insertRow();
+            const name=row.insertCell();name.colSpan=9-1;name.textContent=label;
+            const amount=row.insertCell();amount.textContent=money(cents/100);
+        };
         if(settings.showVatBreakdown){
-            addRow('Sub-total',amounts.baseCents);addRow('VAT (15%)',amounts.vatCents);addRow('Grand total',amounts.totalCents);
+            addRow('Sub-total',amounts.baseCents);
+            addRow('VAT (15%)',amounts.vatCents);
+            addRow('Grand total',amounts.totalCents);
         }else{
             addRow('Bill total',amounts.totalCents);
-            const note=document.createElement('div');note.className='bp-print-vat-note';note.textContent=included?'Including VAT':'Excluding VAT';box.append(note);
         }
-        const words=document.createElement('div');words.className='bp-print-words';words.textContent='In words: '+amountInWords(amounts.totalCents/100);box.append(words);return box;
+        return foot;
+    }
+    function billNotes(amounts){
+        const box=document.createElement('div');box.className='bp-print-summary';
+        const words=document.createElement('div');words.className='bp-print-words';
+        words.textContent='In words: '+amountInWords(amounts.totalCents/100);box.append(words);
+        if(!settings.showVatBreakdown){
+            const label=document.createElement('div');label.className='bp-print-note-label';label.textContent='Note';box.append(label);
+            const note=document.createElement('div');note.className='bp-print-vat-note';
+            note.textContent=Number(challan.vat_included)===1?'Including VAT':'Excluding VAT';box.append(note);
+        }
+        return box;
     }
     function render(){
         const stage=$('[data-pages]');if(!stage||!challan)return;
@@ -130,8 +145,17 @@
             if(current.content.scrollHeight>current.content.clientHeight+2&&body.rows.length>1){body.removeChild(row);makeNextTablePage();table.tBodies[0].append(row);}
             if(current.content.scrollHeight>current.content.clientHeight+2)row.classList.add('bp-preview-clipped');
         });
-        const sign=signatures(amounts);current.content.append(sign);
-        if(current.content.scrollHeight>current.content.clientHeight+2){current.content.removeChild(sign);current=makePage(stage,width,height,margin);pages.push(current);current.content.append(sign);}
+        let foot=totalsFooter(table,amounts);
+        const notes=billNotes(amounts);current.content.append(notes);
+        if(current.content.scrollHeight>current.content.clientHeight+2){
+            notes.remove();foot.remove();
+            const last=table.tBodies[0].lastElementChild;
+            const moveLast=last&&table.tBodies[0].rows.length>1;
+            if(moveLast)last.remove();
+            makeNextTablePage();
+            if(moveLast)table.tBodies[0].append(last);
+            foot=totalsFooter(table,amounts);current.content.append(notes);
+        }
         if(settings.pageNumbers)pages.forEach((entry,index)=>{const number=document.createElement('span');number.className='bp-print-page-number';number.textContent=`Page ${index+1} of ${pages.length}`;number.style.cssText=`position:absolute;right:5mm;bottom:3mm;color:#768396;font-size:calc(12px * ${settings.scale/100})`;entry.page.append(number);});
         fitPages();$('[data-scale]').textContent=`${settings.scale}%`;
     }

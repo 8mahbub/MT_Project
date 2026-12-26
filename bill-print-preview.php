@@ -74,9 +74,12 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .bp-print-items th{position:relative;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;padding-left:5px;padding-right:7px}
         .bp-print-items td{overflow-wrap:anywhere;word-break:normal}
         .bp-vat-toggle[hidden]{display:none!important}.bp-vat-toggle{display:flex;align-items:center;gap:5px;white-space:nowrap}
-        .bp-print-summary{break-inside:avoid;margin-top:10px}.bp-print-total{justify-content:flex-end;gap:12px;padding:4px 0;border:0}
-        .bp-print-total strong{min-width:80px;text-align:right;white-space:nowrap}.bp-print-vat-note{text-align:right;font-style:italic}
-        .bp-print-words{margin-top:8px;overflow-wrap:anywhere}
+        .bp-print-items tfoot td{font-weight:700;text-align:right;white-space:nowrap;overflow-wrap:normal;padding:5px;border:1px solid #737d8b}
+        .bp-print-items tfoot{break-inside:avoid}
+        .bp-print-summary{break-inside:avoid;margin-top:8px;text-align:left}
+        .bp-print-words{overflow-wrap:anywhere}
+        .bp-print-note-label{font-weight:700;margin-top:8px}
+        .bp-print-vat-note{text-align:left;font-style:normal}
     </style>
 </head>
 <body class="bill-preview-source">
@@ -108,6 +111,6 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.billPreviewId=<?= $billId ?>;window.billCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.billCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/bill-print-preview.js?v=7" defer></script>
+    <script src="assets/js/bill-print-preview.js?v=8" defer></script>
 </body>
 </html>
