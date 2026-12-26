@@ -59,6 +59,29 @@
         return [...groups.values()];
     }
     function money(value){return Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});}
+    function previewAmounts(){
+        const items=combinedItems().map(item=>({...item}));
+        const totalCents=Math.round(Number(challan.total_amount||0)*100);
+        const included=Number(challan.vat_included)===1;
+        if(!settings.showVatBreakdown)return {items,totalCents,baseCents:totalCents,vatCents:0};
+        if(included){
+            const baseCents=Math.round(totalCents/1.15);
+            let grossRunning=0,netRunning=0;
+            items.forEach(item=>{
+                const grossCents=Math.round(Number(item.line_total||0)*100);
+                grossRunning+=grossCents;
+                const nextNet=Math.round(grossRunning/1.15);
+                item.line_total=(nextNet-netRunning)/100;netRunning=nextNet;
+                item.unit_rate=Number(item.unit_rate||0)/1.15;
+            });
+            return {items,baseCents,vatCents:totalCents-baseCents,totalCents};
+        }
+        const vatCents=Math.round(totalCents*0.15);
+        return {items,baseCents:totalCents,vatCents,totalCents:totalCents+vatCents};
+    }
+    function rateMoney(value){
+        return Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:4});
+    }
     function makePage(stage,width,height,margin){
         const page=document.createElement('article');page.className='bp-preview-page';page.style.width=`${width}mm`;page.style.height=`${height}mm`;page.style.padding=margin.css;
         const content=document.createElement('div');content.className='bp-preview-page-content';content.style.height=`${height-margin.box[0]-margin.box[2]}mm`;content.style.setProperty('--bp-print-scale',settings.scale/100);
@@ -79,18 +102,17 @@
         const taka=Math.floor(paisa/100),fraction=paisa%100;
         return 'Taka '+words(taka)+(fraction?' and '+words(fraction)+' Paisa':'')+' Only';
     }
-    function signatures(){
+    function signatures(amounts){
         const box=document.createElement('div');box.className='bp-print-summary';
-        const total=Number(challan.total_amount||0);const included=Number(challan.vat_included)===1;
-        const addRow=(label,value)=>{const row=document.createElement('div');row.className='bp-print-total';const name=document.createElement('span');name.textContent=label;const amount=document.createElement('strong');amount.textContent=money(value);row.append(name,amount);box.append(row);};
-        if(included&&settings.showVatBreakdown){
-            const cents=Math.round(total*100),base=Math.round(cents/1.15);
-            addRow('Sub-total',base/100);addRow('VAT (15%)',(cents-base)/100);addRow('Grand total',cents/100);
+        const included=Number(challan.vat_included)===1;
+        const addRow=(label,cents)=>{const row=document.createElement('div');row.className='bp-print-total';const name=document.createElement('span');name.textContent=label;const amount=document.createElement('strong');amount.textContent=money(cents/100);row.append(name,amount);box.append(row);};
+        if(settings.showVatBreakdown){
+            addRow('Sub-total',amounts.baseCents);addRow('VAT (15%)',amounts.vatCents);addRow('Grand total',amounts.totalCents);
         }else{
-            addRow('Bill total',total);
+            addRow('Bill total',amounts.totalCents);
             const note=document.createElement('div');note.className='bp-print-vat-note';note.textContent=included?'Including VAT':'Excluding VAT';box.append(note);
         }
-        const words=document.createElement('div');words.className='bp-print-words';words.textContent='In words: '+amountInWords(total);box.append(words);return box;
+        const words=document.createElement('div');words.className='bp-print-words';words.textContent='In words: '+amountInWords(amounts.totalCents/100);box.append(words);return box;
     }
     function render(){
         const stage=$('[data-pages]');if(!stage||!challan)return;
@@ -100,14 +122,15 @@
         current.content.append(buildHeader());
         let table=makeTable();current.content.append(table);
         const makeNextTablePage=()=>{current=makePage(stage,width,height,margin);pages.push(current);table=makeTable();current.content.append(table);};
-        combinedItems().forEach((item,index)=>{
+        const amounts=previewAmounts();
+        amounts.items.forEach((item,index)=>{
             const row=document.createElement('tr');
-            [index+1,item.item_name,item.item_description,item.size_text,formatNumber(item.quantity),item.unit,formatNumber(item.total_units),money(item.unit_rate),money(item.line_total)].forEach(value=>{const cell=document.createElement('td');cell.textContent=text(value);row.append(cell);});
+            [index+1,item.item_name,item.item_description,item.size_text,formatNumber(item.quantity),item.unit,formatNumber(item.total_units),rateMoney(item.unit_rate),money(item.line_total)].forEach(value=>{const cell=document.createElement('td');cell.textContent=text(value);row.append(cell);});
             const body=table.tBodies[0];body.append(row);
             if(current.content.scrollHeight>current.content.clientHeight+2&&body.rows.length>1){body.removeChild(row);makeNextTablePage();table.tBodies[0].append(row);}
             if(current.content.scrollHeight>current.content.clientHeight+2)row.classList.add('bp-preview-clipped');
         });
-        const sign=signatures();current.content.append(sign);
+        const sign=signatures(amounts);current.content.append(sign);
         if(current.content.scrollHeight>current.content.clientHeight+2){current.content.removeChild(sign);current=makePage(stage,width,height,margin);pages.push(current);current.content.append(sign);}
         if(settings.pageNumbers)pages.forEach((entry,index)=>{const number=document.createElement('span');number.className='bp-print-page-number';number.textContent=`Page ${index+1} of ${pages.length}`;number.style.cssText=`position:absolute;right:5mm;bottom:3mm;color:#768396;font-size:calc(12px * ${settings.scale/100})`;entry.page.append(number);});
         fitPages();$('[data-scale]').textContent=`${settings.scale}%`;
@@ -136,7 +159,7 @@
     }
     async function load(){
         const error=$('[data-load-error]');if(error){showLoadError(error.textContent);return;}
-        try{await loadSettings();picker.sync();const response=await fetch(`index.php?action=get_bill&id=${encodeURIComponent(window.billPreviewId)}`,{credentials:'same-origin'});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Could not load this Bill.');challan=data.bill;const vatControl=$('[data-vat-breakdown]');vatControl.parentElement.hidden=Number(challan.vat_included)!==1;vatControl.checked=settings.showVatBreakdown;render();}
+        try{await loadSettings();picker.sync();const response=await fetch(`index.php?action=get_bill&id=${encodeURIComponent(window.billPreviewId)}`,{credentials:'same-origin'});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Could not load this Bill.');challan=data.bill;const vatControl=$('[data-vat-breakdown]');vatControl.parentElement.hidden=false;vatControl.checked=settings.showVatBreakdown;render();}
         catch(error){showLoadError(error.message);}
     }
     $('[data-paper]').addEventListener('change',event=>{settings.paper=event.target.value;render();save();});
