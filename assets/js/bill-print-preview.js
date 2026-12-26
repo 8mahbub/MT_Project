@@ -2,7 +2,7 @@
     'use strict';
     const $=selector=>document.querySelector(selector);
     const pageSizes={a4:[210,297],letter:[215.9,279.4],legal:[215.9,355.6]};
-    const defaults={paper:'a4',orientation:'portrait',margin:'10',scale:100,pageNumbers:true,showVatBreakdown:false,printLetterhead:true,letterheadSpace:30,showSignatures:true,widths:[5,14,25,10,9,8,10,9,10]};
+    const defaults={paper:'a4',orientation:'portrait',margin:'10',scale:100,pageNumbers:true,showVatBreakdown:false,applyVat:null,printLetterhead:true,letterheadSpace:30,showSignatures:true,widths:[5,14,25,10,9,8,10,9,10]};
     let settings={...defaults};
     let challan=null;
     let saveQueue=Promise.resolve();
@@ -66,23 +66,28 @@
     function money(value){return Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});}
     function previewAmounts(){
         const items=combinedItems().map(item=>({...item}));
-        const totalCents=Math.round(Number(challan.total_amount||0)*100);
-        const included=Number(challan.vat_included)===1;
-        if(!settings.showVatBreakdown)return {items,totalCents,baseCents:totalCents,vatCents:0};
-        if(included){
-            const baseCents=Math.round(totalCents/1.15);
-            let grossRunning=0,netRunning=0;
-            items.forEach(item=>{
-                const grossCents=Math.round(Number(item.line_total||0)*100);
-                grossRunning+=grossCents;
-                const nextNet=Math.round(grossRunning/1.15);
-                item.line_total=(nextNet-netRunning)/100;netRunning=nextNet;
-                item.unit_rate=Number(item.unit_rate||0)/1.15;
-            });
-            return {items,baseCents,vatCents:totalCents-baseCents,totalCents};
-        }
-        const vatCents=Math.round(totalCents*0.15);
-        return {items,baseCents:totalCents,vatCents,totalCents:totalCents+vatCents};
+        const storedCents=Math.round(Number(challan.total_amount||0)*100);
+        const storedIncluded=Number(challan.vat_included)===1;
+        const netCents=storedIncluded?Math.round(storedCents/1.15):storedCents;
+        const grossCents=storedIncluded?storedCents:storedCents+Math.round(storedCents*0.15);
+        const showGross=settings.applyVat&&!settings.showVatBreakdown;
+        const multiplier=storedIncluded?(showGross?1:1/1.15):(showGross?1.15:1);
+        let running=0,previous=0;
+        items.forEach(item=>{
+            const originalCents=Math.round(Number(item.line_total||0)*100);
+            running+=originalCents;
+            const next=multiplier===1?running:Math.round(running*multiplier);
+            item.line_total=(next-previous)/100;previous=next;
+            item.unit_rate=Number(item.unit_rate||0)*multiplier;
+        });
+        const totalCents=settings.applyVat?grossCents:netCents;
+        return {items,totalCents,baseCents:netCents,vatCents:settings.applyVat?grossCents-netCents:0};
+    }
+    function syncVatControls(){
+        const include=$('[data-apply-vat]'),breakdown=$('[data-vat-breakdown]');
+        include.checked=Boolean(settings.applyVat);
+        breakdown.checked=Boolean(settings.applyVat&&settings.showVatBreakdown);
+        breakdown.disabled=!settings.applyVat;
     }
     function rateMoney(value){
         return Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -114,7 +119,7 @@
             const name=row.insertCell();name.colSpan=9-1;name.textContent=label;
             const amount=row.insertCell();amount.textContent=money(cents/100);
         };
-        if(settings.showVatBreakdown){
+        if(settings.applyVat&&settings.showVatBreakdown){
             addRow('Total amount',amounts.baseCents);
             addRow('VAT (15%)',amounts.vatCents);
             addRow('Grand total',amounts.totalCents);
@@ -127,10 +132,10 @@
         const box=document.createElement('div');box.className='bp-print-summary';
         const words=document.createElement('div');words.className='bp-print-words';
         words.textContent='In words: '+amountInWords(amounts.totalCents/100);box.append(words);
-        if(!settings.showVatBreakdown){
+        if(!(settings.applyVat&&settings.showVatBreakdown)){
             const label=document.createElement('div');label.className='bp-print-note-label';label.textContent='Note';box.append(label);
             const note=document.createElement('div');note.className='bp-print-vat-note';
-            note.textContent=Number(challan.vat_included)===1?'Including VAT':'Excluding VAT';box.append(note);
+            note.textContent=settings.applyVat?'Including VAT':'Excluding VAT';box.append(note);
         }
         if(settings.showSignatures){
             const signatures=document.createElement('div');signatures.className='bp-bill-signatures';
@@ -184,7 +189,7 @@
     }
     async function loadSettings(){
         const status=$('[data-status]');
-        try{const saved=await window.MTUiPreferences.get(scope,preferenceKey);if(saved&&typeof saved==='object'){if(['a4','letter','legal'].includes(saved.paper))settings.paper=saved.paper;if(['portrait','landscape'].includes(saved.orientation))settings.orientation=saved.orientation;if(margins(saved.margin))settings.margin=String(saved.margin);if(Number.isFinite(Number(saved.scale)))settings.scale=Math.min(150,Math.max(80,Number(saved.scale)));if(typeof saved.pageNumbers==='boolean')settings.pageNumbers=saved.pageNumbers;if(typeof saved.showVatBreakdown==='boolean')settings.showVatBreakdown=saved.showVatBreakdown;if(typeof saved.printLetterhead==='boolean')settings.printLetterhead=saved.printLetterhead;if(typeof saved.showSignatures==='boolean')settings.showSignatures=saved.showSignatures;if(Number.isFinite(Number(saved.letterheadSpace)))settings.letterheadSpace=Math.min(100,Math.max(0,Number(saved.letterheadSpace)));if(Array.isArray(saved.widths)&&saved.widths.length===9&&saved.widths.every(n=>Number.isFinite(n)&&n>0)&&Math.abs(saved.widths.reduce((a,b)=>a+b,0)-100)<0.1)settings.widths=saved.widths;}if(status)status.textContent='Print settings save to your account.';}
+        try{const saved=await window.MTUiPreferences.get(scope,preferenceKey);if(saved&&typeof saved==='object'){if(['a4','letter','legal'].includes(saved.paper))settings.paper=saved.paper;if(['portrait','landscape'].includes(saved.orientation))settings.orientation=saved.orientation;if(margins(saved.margin))settings.margin=String(saved.margin);if(Number.isFinite(Number(saved.scale)))settings.scale=Math.min(150,Math.max(80,Number(saved.scale)));if(typeof saved.pageNumbers==='boolean')settings.pageNumbers=saved.pageNumbers;if(typeof saved.showVatBreakdown==='boolean')settings.showVatBreakdown=saved.showVatBreakdown;if(typeof saved.applyVat==='boolean')settings.applyVat=saved.applyVat;if(typeof saved.printLetterhead==='boolean')settings.printLetterhead=saved.printLetterhead;if(typeof saved.showSignatures==='boolean')settings.showSignatures=saved.showSignatures;if(Number.isFinite(Number(saved.letterheadSpace)))settings.letterheadSpace=Math.min(100,Math.max(0,Number(saved.letterheadSpace)));if(Array.isArray(saved.widths)&&saved.widths.length===9&&saved.widths.every(n=>Number.isFinite(n)&&n>0)&&Math.abs(saved.widths.reduce((a,b)=>a+b,0)-100)<0.1)settings.widths=saved.widths;}if(status)status.textContent='Print settings save to your account.';}
         catch(error){console.warn('Could not load Bill print settings:',error.message);if(status)status.textContent='Using default print settings.';}
         $('[data-letterhead]').checked=settings.printLetterhead;
         $('[data-letterhead-space]').value=settings.letterheadSpace;
@@ -204,7 +209,11 @@
     }
     async function load(){
         const error=$('[data-load-error]');if(error){showLoadError(error.textContent);return;}
-        try{await loadSettings();picker.sync();const response=await fetch(`index.php?action=get_bill&id=${encodeURIComponent(window.billPreviewId)}`,{credentials:'same-origin'});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Could not load this Bill.');challan=data.bill;const vatControl=$('[data-vat-breakdown]');vatControl.parentElement.hidden=false;vatControl.checked=settings.showVatBreakdown;render();}
+        try{await loadSettings();picker.sync();const response=await fetch(`index.php?action=get_bill&id=${encodeURIComponent(window.billPreviewId)}`,{credentials:'same-origin'});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Could not load this Bill.');challan=data.bill;
+            if(settings.applyVat===null)settings.applyVat=Number(challan.vat_included)===1||settings.showVatBreakdown;
+            if(!settings.applyVat)settings.showVatBreakdown=false;
+            $('[data-apply-vat]').parentElement.hidden=false;
+            $('[data-vat-breakdown]').parentElement.hidden=false;syncVatControls();render();}
         catch(error){showLoadError(error.message);}
     }
     $('[data-paper]').addEventListener('change',event=>{settings.paper=event.target.value;render();save();});
@@ -222,7 +231,15 @@
         event.target.value=settings.letterheadSpace;render();save();
     });
     $('[data-signatures]').addEventListener('change',event=>{settings.showSignatures=event.target.checked;render();save();});
-    $('[data-vat-breakdown]').addEventListener('change',event=>{settings.showVatBreakdown=event.target.checked;render();save();});
+    $('[data-apply-vat]').addEventListener('change',event=>{
+        settings.applyVat=event.target.checked;
+        if(!settings.applyVat)settings.showVatBreakdown=false;
+        syncVatControls();render();save();
+    });
+    $('[data-vat-breakdown]').addEventListener('change',event=>{
+        settings.showVatBreakdown=Boolean(settings.applyVat&&event.target.checked);
+        syncVatControls();render();save();
+    });
     $('[data-down]').addEventListener('click',()=>{settings.scale=Math.max(80,settings.scale-5);render();save();});
     $('[data-up]').addEventListener('click',()=>{settings.scale=Math.min(150,settings.scale+5);render();save();});
     $('[data-page-numbers]').addEventListener('change',event=>{settings.pageNumbers=event.target.checked;render();save();});

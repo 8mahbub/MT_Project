@@ -107,6 +107,7 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
                 <label class="bp-preview-page-toggle"><input type="checkbox" data-letterhead checked> Print letterhead</label>
                 <label>Letterhead space (mm)<input type="number" min="0" max="100" step="1" data-letterhead-space value="30" style="width:76px;height:34px"></label>
                 <label class="bp-preview-page-toggle"><input type="checkbox" data-signatures checked> Signatures</label>
+                <label class="bp-vat-toggle" hidden><input type="checkbox" data-apply-vat> Include VAT (15%)</label>
                 <label class="bp-vat-toggle" hidden><input type="checkbox" data-vat-breakdown> VAT breakdown</label>
                 <div class="bp-preview-scale"><span>Text size</span><button type="button" data-down aria-label="Decrease text size">−</button><strong data-scale>100%</strong><button type="button" data-up aria-label="Increase text size">+</button></div>
                 <label class="bp-preview-page-toggle"><input type="checkbox" data-page-numbers checked> Page numbers</label>
@@ -123,6 +124,6 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.billPreviewId=<?= $billId ?>;window.billCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.billCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/bill-print-preview.js?v=9" defer></script>
+    <script src="assets/js/bill-print-preview.js?v=10" defer></script>
 </body>
 </html>
