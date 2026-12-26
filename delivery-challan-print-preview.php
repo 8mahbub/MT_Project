@@ -47,7 +47,12 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .dc-print-left-info{min-width:0}.dc-print-to-date{display:flex;justify-content:space-between;gap:12px;margin:0 0 8px}
         .dc-print-to-number,.dc-print-date{display:flex;gap:7px;min-width:0;font-size:calc(11px * var(--dc-print-scale,1));line-height:1.4}.dc-print-to-number strong,.dc-print-date strong{flex:none}.dc-print-to-number span,.dc-print-date span{min-width:0;overflow-wrap:anywhere}
         .dc-print-client-details{display:grid;gap:4px;margin:0}.dc-print-client-row{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px;align-items:start;font-size:calc(11px * var(--dc-print-scale,1));line-height:1.4}.dc-print-client-row dt,.dc-print-client-row dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}.dc-print-client-row dt{font-weight:700}.dc-print-client-row dt::after{content:":";margin-left:2px}
-        .dc-preview-page-content .dc-print-title{font-size:calc(36px * var(--dc-print-scale,1))!important;font-weight:800;line-height:1.12;letter-spacing:.035em}
+        .dc-preview-page-content .dc-print-title{font-size:calc(36px * var(--dc-print-scale,1))!important;font-weight:800;line-height:1.12;letter-spacing:.035em;white-space:nowrap;width:100%;box-sizing:border-box}
+        .dc-print-left-info,.dc-print-right-info{min-width:0;align-self:start}
+        .dc-print-recipient{display:block;white-space:normal;overflow-wrap:anywhere}
+        .dc-print-attention{margin-top:1.35em}
+        .dc-print-signatures>div:first-child{justify-self:start;text-align:left}
+        .dc-print-signatures>div:last-child{justify-self:end;text-align:right}
         .dc-print-letterhead-space{box-sizing:border-box}
         .dc-preview-page-toggle{display:flex!important;align-items:center;gap:6px;white-space:nowrap;height:34px}
         .dc-print-title{margin:0 0 7px;text-align:right;font-size:calc(18px * var(--dc-print-scale,1));font-weight:700;letter-spacing:.035em;color:#172b4d}
@@ -105,6 +110,6 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.deliveryChallanId=<?= $challanId ?>;window.deliveryCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.deliveryCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/delivery-challan-print-preview.js?v=20261227-1" defer></script>
+    <script src="assets/js/delivery-challan-print-preview.js?v=20261227-2" defer></script>
 </body>
 </html>

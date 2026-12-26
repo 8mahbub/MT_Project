@@ -36,11 +36,19 @@
         const top=document.createElement('div');top.className='dc-print-header';
         const left=document.createElement('div');left.className='dc-print-left-info';
         const toNumbers=(challan.task_orders||[]).map(ref=>ref.to_number||'').filter(Boolean).join(' / ');
-        const dates=[...new Set((challan.task_orders||[]).map(ref=>formatDate(ref.delivery_at)).filter(Boolean))];
-        const date=document.createElement('div');date.className='dc-print-date';const dateLabel=document.createElement('strong');dateLabel.textContent='Date:';const dateValue=document.createElement('span');dateValue.textContent=dates.join(' / ');date.append(dateLabel,dateValue);left.append(date);
+        const date=document.createElement('div');date.className='dc-print-date';
+        const dateLabel=document.createElement('strong');dateLabel.textContent='Date:';
+        const dateValue=document.createElement('span');dateValue.textContent=formatDate(challan.created_at);
+        date.append(dateLabel,dateValue);left.append(date);
         const recipient=document.createElement('div');recipient.className='dc-print-recipient';
-        const recipientCompany=document.createElement('strong');recipientCompany.className='dc-print-recipient-company';recipientCompany.textContent=String(challan.company_name||'').trim();if(recipientCompany.textContent)recipient.append(recipientCompany);
-        const addressAttention=document.createElement('div');addressAttention.className='dc-print-address-attention';const address=String(challan.client_address||'').trim();const attention=String(challan.customer_name||'').trim();addressAttention.textContent=[address,attention?`Attention: ${attention}`:''].filter(Boolean).join(', ');recipient.append(addressAttention);left.append(recipient);
+        const to=document.createElement('div');to.textContent='To,';recipient.append(to);
+        const company=document.createElement('div');company.textContent=String(challan.company_name||'').trim();recipient.append(company);
+        const address=document.createElement('div');address.className='dc-print-address-attention';
+        address.textContent=String(challan.client_address||'').trim();recipient.append(address);
+        const attention=document.createElement('div');attention.className='dc-print-attention';
+        if(String(challan.customer_name||'').trim())attention.textContent='Attention: '+String(challan.customer_name).trim();
+        if(attention.textContent)recipient.append(attention);
+        left.append(recipient);
         const right=document.createElement('div');right.className='dc-print-right-info';const heading=document.createElement('h1');heading.className='dc-print-title';heading.textContent='DELIVERY CHALLAN';right.append(heading);
         const refs=document.createElement('dl');refs.className='dc-print-ref-table';[['Challan No.',challan.challan_number],['PO Number',toNumbers]].forEach(([label,value])=>{const row=document.createElement('div');row.className='dc-print-ref-row';const term=document.createElement('dt');term.textContent=label;const detail=document.createElement('dd');detail.textContent=value||'';row.append(term,detail);refs.append(row);});right.append(refs);top.append(left,right);fragment.append(top);
         const subject=document.createElement('section');subject.className='dc-print-subject';const subjectLabel=document.createElement('strong');subjectLabel.textContent='Subject:';const subjectValue=document.createElement('div');subjectValue.textContent=text(challan.subject);subject.append(subjectLabel,subjectValue);fragment.append(subject);return fragment;
@@ -65,6 +73,13 @@
         const [width,height]=pageDimensions();stage.replaceChildren();
         const pages=[];let current=makePage(stage,width,height,margin);pages.push(current);
         current.content.append(buildHeader());
+        const title=current.content.querySelector('.dc-print-title');
+        if(title){
+            const size=parseFloat(getComputedStyle(title).fontSize);
+            if(title.clientWidth&&title.scrollWidth>title.clientWidth){
+                title.style.setProperty('font-size',(size*title.clientWidth/title.scrollWidth*0.99)+'px','important');
+            }
+        }
         let table=makeTable();current.content.append(table);
         const makeNextTablePage=()=>{current=makePage(stage,width,height,margin);pages.push(current);table=makeTable();current.content.append(table);};
         (challan.items||[]).forEach((item,index)=>{
