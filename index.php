@@ -1179,12 +1179,26 @@ if ($action !== '') {
             jsonResponse(['success'=>true,'vat_included'=>(int)$value]);
         }
 
+        if ($action === 'list_bill_edit_orders') {
+            $billId=(int)($_GET['bill_id']??0);
+            if(!$billId||!canEditAppRecord($pdo,'bills',$billId)||!appCan($pdo,'task_orders','view'))
+                jsonResponse(['success'=>false,'message'=>'Bill edit and Task Order view access are required.'],403);
+            $q=$pdo->prepare("SELECT id,company_id,client_id FROM mt_bills WHERE id=?");
+            $q->execute([$billId]);$bill=$q->fetch();
+            if(!$bill)jsonResponse(['success'=>false,'message'=>'Bill not found.'],404);
+            $scope=(int)$bill['company_id']>0?'c.company_id=?':'t.client_id=?';
+            $scopeId=(int)$bill['company_id']>0?(int)$bill['company_id']:(int)$bill['client_id'];
+            $q=$pdo->prepare("SELECT t.id,t.to_number,t.project_name FROM mt_task_orders t
+                INNER JOIN customers c ON c.id=t.client_id WHERE ".recordOwnerWhere('t')." AND $scope ORDER BY t.id DESC");
+            $q->execute([$scopeId]);jsonResponse(['success'=>true,'orders'=>$q->fetchAll()]);
+        }
+
         if ($action === 'save_bill_correction' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $billId=(int)($_POST['bill_id']??0);
             $rows=json_decode((string)($_POST['items_json']??''),true);
             if($billId<1||!is_array($rows))jsonResponse(['success'=>false,'message'=>'The bill correction data is invalid.'],422);
             $pdo->beginTransaction();
-            $billQuery=$pdo->prepare("SELECT b.id,b.total_amount,(SELECT status_code FROM mt_bill_status_updates WHERE bill_id=b.id ORDER BY id DESC LIMIT 1) AS status_code FROM mt_bills b WHERE b.id=:id AND " . recordEditWhere('b') . " FOR UPDATE");
+            $billQuery=$pdo->prepare("SELECT b.id,b.company_id,b.client_id,b.total_amount,(SELECT status_code FROM mt_bill_status_updates WHERE bill_id=b.id ORDER BY id DESC LIMIT 1) AS status_code FROM mt_bills b WHERE b.id=:id AND " . recordEditWhere('b') . " FOR UPDATE");
             $billQuery->execute(['id'=>$billId]);$bill=$billQuery->fetch();
             if(!$bill){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Bill not found.'],404);}
             if(($bill['status_code']??'')==='Deleted'){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'This bill is marked as Deleted and cannot be corrected. Create a new bill instead.'],422);}
@@ -1192,11 +1206,53 @@ if ($action !== '') {
                 FROM mt_bill_items bi LEFT JOIN mt_task_order_items poi ON poi.id=bi.task_order_item_id
                 WHERE bi.bill_id=:bill_id FOR UPDATE');
             $lineQuery->execute(['bill_id'=>$billId]);$existing=$lineQuery->fetchAll();
-            if(count($rows)!==count($existing)){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Reload the bill before saving corrections.'],409);}
-            $existingById=[];foreach($existing as $line)$existingById[(int)$line['id']]=$line;
-            $seen=[];$newTotal=0.0;$updates=[];$removeIds=[];
+            
+            $existingById=[];$usedSources=[];
+            foreach($existing as $line){$existingById[(int)$line['id']]=$line;
+                if($line['task_order_item_id'])$usedSources[(int)$line['task_order_item_id']]=true;}
+            $seen=[];$newTotal=0.0;$updates=[];$removeIds=[];$inserts=[];$sourceQuantities=[];
             foreach($rows as $row){
                 $lineId=(int)($row['id']??0);$line=$existingById[$lineId]??null;
+                if($lineId===0){
+                    if(!empty($row['remove']))continue;
+                    $qty=$row['quantity']??null;$rate=$row['unit_rate']??null;
+                    if(!is_numeric($qty)||!is_numeric($rate)||(float)$qty<=0||(float)$rate<0
+                        ||abs((float)$qty*100-round((float)$qty*100))>1e-7||abs((float)$rate*100-round((float)$rate*100))>1e-7){
+                        $pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Enter valid quantities and rates for new items.'],422);
+                    }
+                    $orderId=(int)($row['task_order_id']??0);$sourceId=(int)($row['task_order_item_id']??0);
+                    $orderQuery=$pdo->prepare("SELECT t.id,t.client_id,c.company_id FROM mt_task_orders t
+                        INNER JOIN customers c ON c.id=t.client_id WHERE t.id=? AND ".recordOwnerWhere('t')." FOR UPDATE");
+                    $orderQuery->execute([$orderId]);$order=$orderQuery->fetch();
+                    if(!appCan($pdo,'task_orders','view')||!$order||((int)$bill['company_id']>0
+                        ?(int)$order['company_id']!==(int)$bill['company_id']:(int)$order['client_id']!==(int)$bill['client_id'])){
+                        $pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Select a Task Order belonging to this bill company.'],422);
+                    }
+                    $qty=round((float)$qty,2);$rate=round((float)$rate,2);
+                    if($sourceId>0){
+                        if(isset($usedSources[$sourceId])){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'This Task Order item is already on the bill. Edit its quantity instead.'],422);}
+                        $usedSources[$sourceId]=true;
+                        $q=$pdo->prepare('SELECT * FROM mt_task_order_items WHERE id=? AND task_order_id=? FOR UPDATE');
+                        $q->execute([$sourceId,$orderId]);$source=$q->fetch();
+                        if(!$source){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Task Order item not found.'],422);}
+                        $name=$source['item_name'];$description=$source['item_description'];$size=$source['size_text'];$unit=$source['unit'];
+                        $factor=(float)$source['quantity']>0?(float)$source['total_units']/(float)$source['quantity']:0;
+                    }else{
+                        $name=trim((string)($row['item_name']??''));$description=trim((string)($row['item_description']??''));
+                        $size=trim((string)($row['size_text']??''));$unit=trim((string)($row['unit']??''));
+                        $factor=$row['units_per_quantity']??null;
+                        if($name===''||mb_strlen($name)>190||$unit===''||mb_strlen($unit)>40||mb_strlen($size)>100
+                            ||!is_numeric($factor)||(float)$factor<=0||(float)$factor>1000000){
+                            $pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Enter a valid item name, unit and total units.'],422);
+                        }
+                    }
+                    $units=round((float)$factor*$qty,3);$amount=round($units*$rate,2);
+                    $inserts[]=['task_order_id'=>$orderId,'task_order_item_id'=>$sourceId?:null,'item_name'=>$name,
+                        'item_description'=>$description,'size_text'=>$size,'quantity'=>$qty,'unit'=>$unit,
+                        'total_units'=>$units,'unit_rate'=>$rate,'line_total'=>$amount];
+                    if($sourceId)$sourceQuantities[$sourceId]=($sourceQuantities[$sourceId]??0)+$qty;
+                    $newTotal+=$amount;continue;
+                }
                 if(!$line||isset($seen[$lineId])){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'A bill item is invalid or repeated.'],422);}
                 $seen[$lineId]=true;
                 if(!empty($row['remove'])){$removeIds[]=$lineId;continue;}
@@ -1214,8 +1270,18 @@ if ($action !== '') {
                 $units=round($unitsPerQuantity*$quantity,3);$amount=round($units*$rate,2);
                 $updates[]=['id'=>$lineId,'quantity'=>$quantity,'total_units'=>$units,'unit_rate'=>$rate,'line_total'=>$amount];
                 $newTotal+=$amount;
+                $sourceId=(int)($line['task_order_item_id']??0);
+                if($sourceId)$sourceQuantities[$sourceId]=($sourceQuantities[$sourceId]??0)+$quantity;
             }
             if(count($seen)!==count($existing)){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Reload the bill before saving corrections.'],409);}
+            foreach($sourceQuantities as $sourceId=>$qty){
+                $q=$pdo->prepare('SELECT quantity FROM mt_task_order_items WHERE id=? FOR UPDATE');$q->execute([$sourceId]);$ordered=$q->fetchColumn();
+                $q=$pdo->prepare('SELECT COALESCE(SUM(quantity),0) FROM mt_bill_items WHERE task_order_item_id=? AND bill_id<>?');
+                $q->execute([$sourceId,$billId]);$other=(float)$q->fetchColumn();
+                if($ordered===false||$qty+$other>(float)$ordered+0.00001){
+                    $pdo->rollBack();jsonResponse(['success'=>false,'message'=>'A billed quantity exceeds the available Task Order quantity.'],422);
+                }
+            }
             $newTotal=round($newTotal,2);
             $paymentQuery=$pdo->prepare('SELECT COALESCE((SELECT SUM(payment_amount) FROM mt_bill_payments WHERE bill_id=:paid),0) AS received,
                 COALESCE((SELECT SUM(discount_amount) FROM mt_bill_discounts WHERE bill_id=:discounted),0) AS discounted,
@@ -1225,7 +1291,7 @@ if ($action !== '') {
             $paymentQuery->execute(['paid'=>$billId,'discounted'=>$billId,'status_bill'=>$billId,'payment_count_bill'=>$billId,'discount_count_bill'=>$billId]);$financial=$paymentQuery->fetch();
             $credited=round((float)$financial['received']+(float)$financial['discounted'],2);
             $oldTotal=round((float)$bill['total_amount'],2);
-            $willDelete=count($updates)===0 && $newTotal<0.005;
+            $willDelete=count($updates)===0 && count($inserts)===0 && $newTotal<0.005;
             if($willDelete && ((int)$financial['payment_count']>0 || (int)$financial['discount_count']>0)){
                 $pdo->rollBack();jsonResponse(['success'=>false,'message'=>'A bill with recorded payments or discounts cannot be marked as Deleted.'],422);
             }
@@ -1234,6 +1300,12 @@ if ($action !== '') {
             if(!$isPaid&&$newTotal+0.001<$credited){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'The corrected bill total cannot be lower than the amount already received and discounted.'],422);}
             $update=$pdo->prepare('UPDATE mt_bill_items SET quantity=:quantity,total_units=:total_units,unit_rate=:unit_rate,line_total=:line_total WHERE id=:id AND bill_id=:bill_id');
             foreach($updates as $values)$update->execute($values+['bill_id'=>$billId]);
+            if($inserts){
+                $q=$pdo->prepare('SELECT COALESCE(MAX(serial_no),0) FROM mt_bill_items WHERE bill_id=?');$q->execute([$billId]);$serial=(int)$q->fetchColumn();
+                $insert=$pdo->prepare('INSERT INTO mt_bill_items (bill_id,serial_no,task_order_id,task_order_item_id,item_name,item_description,size_text,quantity,unit,total_units,unit_rate,line_total)
+                    VALUES (:bill_id,:serial_no,:task_order_id,:task_order_item_id,:item_name,:item_description,:size_text,:quantity,:unit,:total_units,:unit_rate,:line_total)');
+                foreach($inserts as $values)$insert->execute($values+['bill_id'=>$billId,'serial_no'=>++$serial]);
+            }
             if($removeIds){$marks=implode(',',array_fill(0,count($removeIds),'?'));$delete=$pdo->prepare("DELETE FROM mt_bill_items WHERE bill_id=? AND id IN ($marks)");$delete->execute(array_merge([$billId],$removeIds));}
             $pdo->prepare('UPDATE mt_bills SET total_amount=:amount WHERE id=:id')->execute(['amount'=>number_format($newTotal,2,'.',''),'id'=>$billId]);
             if($willDelete){
