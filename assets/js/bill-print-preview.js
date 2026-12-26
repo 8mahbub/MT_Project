@@ -80,7 +80,7 @@
         return {items,baseCents:totalCents,vatCents,totalCents:totalCents+vatCents};
     }
     function rateMoney(value){
-        return Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:4});
+        return Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
     }
     function makePage(stage,width,height,margin){
         const page=document.createElement('article');page.className='bp-preview-page';page.style.width=`${width}mm`;page.style.height=`${height}mm`;page.style.padding=margin.css;
