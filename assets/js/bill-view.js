@@ -200,6 +200,17 @@ issueButton.hidden = bill.status_code === 'Paid' || bill.status_code === 'Delete
 edit.hidden = !Number(bill.can_edit_record);
         bottomActions.append(paymentButton, issueButton, edit);
         bottomActions.hidden = bill.status_code === 'Deleted' || [...bottomActions.children].every(button => button.hidden);
+        const vatSetting=document.createElement('label');vatSetting.className='screen-only';vatSetting.style.cssText='display:flex;align-items:center;gap:7px;margin-top:12px';
+        const vatCheck=document.createElement('input');vatCheck.type='checkbox';vatCheck.checked=Number(bill.vat_included)===1;vatCheck.disabled=!Number(bill.can_edit_record);
+        const vatCaption=document.createElement('span');vatCaption.textContent='Bill amount includes VAT (15%)';
+        const vatFeedback=document.createElement('small');vatFeedback.setAttribute('role','status');vatSetting.append(vatCheck,vatCaption,vatFeedback);
+        vatCheck.addEventListener('change',async()=>{
+            const selected=vatCheck.checked;vatCheck.disabled=true;vatFeedback.textContent='Saving...';
+            try{await request('index.php',{method:'POST',body:new URLSearchParams({action:'save_bill_vat',id:String(bill.id),vat_included:selected?'1':'0'})});bill.vat_included=selected?1:0;vatFeedback.textContent='Saved';}
+            catch(error){vatCheck.checked=!selected;vatFeedback.textContent=error.message;}
+            finally{vatCheck.disabled=false;}
+        });
+        card.append(vatSetting);
         total.append(label, amount); card.append(total, statusPanel, bottomActions, editor, issueEditor); root.append(card);
         if (new URLSearchParams(location.search).has('saved')) window.history.replaceState({}, '', `bill-view.php?id=${encodeURIComponent(bill.id)}`);
     } catch (error) { const message = $('#billViewMessage'); message.textContent = error.message; message.hidden = false; }

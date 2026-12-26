@@ -1169,6 +1169,16 @@ if ($action !== '') {
             jsonResponse(['success' => true, 'bill' => $bill]);
         }
 
+        if ($action === 'save_bill_vat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+            $id=(int)($_POST['id']??0);
+            $value=(string)($_POST['vat_included']??'');
+            if($id<1 || !in_array($value,['0','1'],true)) jsonResponse(['success'=>false,'message'=>'Invalid VAT setting.'],422);
+            if(!canEditAppRecord($pdo,'bills',$id)) jsonResponse(['success'=>false,'message'=>'You do not have edit access to this bill.'],403);
+            $stmt=$pdo->prepare('UPDATE mt_bills SET vat_included=:vat WHERE id=:id');
+            $stmt->execute(['vat'=>(int)$value,'id'=>$id]);
+            jsonResponse(['success'=>true,'vat_included'=>(int)$value]);
+        }
+
         if ($action === 'save_bill_correction' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $billId=(int)($_POST['bill_id']??0);
             $rows=json_decode((string)($_POST['items_json']??''),true);

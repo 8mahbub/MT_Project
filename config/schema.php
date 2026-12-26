@@ -222,6 +222,12 @@ function ensureSchema(PDO $pdo): void
     }
     // Keep the bill reference/custom-number migration independent of the main bootstrap marker.
     ensureBillNumberSchema($pdo);
+    $billVatTable = $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='mt_bills'")->fetchColumn();
+    if ((int)$billVatTable) {
+        $billVatColumn = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='mt_bills' AND COLUMN_NAME='vat_included'")->fetchColumn();
+        if (!(int)$billVatColumn) $pdo->exec('ALTER TABLE mt_bills ADD COLUMN vat_included TINYINT(1) NOT NULL DEFAULT 0 AFTER total_amount');
+    }
+
     // Item notes belong to a single Task Order line, never to the shared item catalogue.
     ensureTaskOrderItemNoteSchema($pdo);
     $challanTableExists=$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='mt_delivery_challans'")->fetchColumn();
@@ -421,6 +427,7 @@ function ensureSchema(PDO $pdo): void
         company_id INT UNSIGNED NULL,
         client_id INT UNSIGNED NULL,
         total_amount DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+        vat_included TINYINT(1) NOT NULL DEFAULT 0,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         UNIQUE KEY uq_mt_bills_company_number (company_id,bill_number),

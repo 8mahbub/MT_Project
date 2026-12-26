@@ -2,7 +2,7 @@
     'use strict';
     const $=selector=>document.querySelector(selector);
     const pageSizes={a4:[210,297],letter:[215.9,279.4],legal:[215.9,355.6]};
-    const defaults={paper:'a4',orientation:'portrait',margin:'10',scale:100,pageNumbers:true,widths:[5,14,25,10,9,8,10,9,10]};
+    const defaults={paper:'a4',orientation:'portrait',margin:'10',scale:100,pageNumbers:true,showVatBreakdown:false,widths:[5,14,25,10,9,8,10,9,10]};
     let settings={...defaults};
     let challan=null;
     let saveQueue=Promise.resolve();
@@ -64,7 +64,34 @@
         const content=document.createElement('div');content.className='bp-preview-page-content';content.style.height=`${height-margin.box[0]-margin.box[2]}mm`;content.style.setProperty('--bp-print-scale',settings.scale/100);
         page.append(content);stage.append(page);return{page,content};
     }
-    function signatures(){const box=document.createElement('div');box.className='bp-print-total';box.textContent='Bill total: '+money(challan.total_amount);return box;}
+    function amountInWords(value){
+        const small=['Zero','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+        const tens=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+        function words(n){
+            if(n<20)return small[n];
+            if(n<100)return tens[Math.floor(n/10)]+(n%10?'-'+small[n%10]:'');
+            for(const [size,name] of [[10000000,'Crore'],[100000,'Lakh'],[1000,'Thousand'],[100,'Hundred']]){
+                if(n>=size)return words(Math.floor(n/size))+' '+name+(n%size?' '+words(n%size):'');
+            }
+            return '';
+        }
+        const paisa=Math.round(Number(value||0)*100);if(!Number.isSafeInteger(paisa)||paisa<0)return '';
+        const taka=Math.floor(paisa/100),fraction=paisa%100;
+        return 'Taka '+words(taka)+(fraction?' and '+words(fraction)+' Paisa':'')+' Only';
+    }
+    function signatures(){
+        const box=document.createElement('div');box.className='bp-print-summary';
+        const total=Number(challan.total_amount||0);const included=Number(challan.vat_included)===1;
+        const addRow=(label,value)=>{const row=document.createElement('div');row.className='bp-print-total';const name=document.createElement('span');name.textContent=label;const amount=document.createElement('strong');amount.textContent=money(value);row.append(name,amount);box.append(row);};
+        if(included&&settings.showVatBreakdown){
+            const cents=Math.round(total*100),base=Math.round(cents/1.15);
+            addRow('Sub-total',base/100);addRow('VAT (15%)',(cents-base)/100);addRow('Grand total',cents/100);
+        }else{
+            addRow('Bill total',total);
+            const note=document.createElement('div');note.className='bp-print-vat-note';note.textContent=included?'Including VAT':'Excluding VAT';box.append(note);
+        }
+        const words=document.createElement('div');words.className='bp-print-words';words.textContent='In words: '+amountInWords(total);box.append(words);return box;
+    }
     function render(){
         const stage=$('[data-pages]');if(!stage||!challan)return;
         const margin=margins(settings.margin);if(!margin){$('[data-status]').textContent='Enter 1–4 valid margin values from 0 to 100.';return;}
@@ -93,7 +120,7 @@
     }
     async function loadSettings(){
         const status=$('[data-status]');
-        try{const saved=await window.MTUiPreferences.get(scope,preferenceKey);if(saved&&typeof saved==='object'){if(['a4','letter','legal'].includes(saved.paper))settings.paper=saved.paper;if(['portrait','landscape'].includes(saved.orientation))settings.orientation=saved.orientation;if(margins(saved.margin))settings.margin=String(saved.margin);if(Number.isFinite(Number(saved.scale)))settings.scale=Math.min(150,Math.max(80,Number(saved.scale)));if(typeof saved.pageNumbers==='boolean')settings.pageNumbers=saved.pageNumbers;if(Array.isArray(saved.widths)&&saved.widths.length===9&&saved.widths.every(n=>Number.isFinite(n)&&n>0)&&Math.abs(saved.widths.reduce((a,b)=>a+b,0)-100)<0.1)settings.widths=saved.widths;}if(status)status.textContent='Print settings save to your account.';}
+        try{const saved=await window.MTUiPreferences.get(scope,preferenceKey);if(saved&&typeof saved==='object'){if(['a4','letter','legal'].includes(saved.paper))settings.paper=saved.paper;if(['portrait','landscape'].includes(saved.orientation))settings.orientation=saved.orientation;if(margins(saved.margin))settings.margin=String(saved.margin);if(Number.isFinite(Number(saved.scale)))settings.scale=Math.min(150,Math.max(80,Number(saved.scale)));if(typeof saved.pageNumbers==='boolean')settings.pageNumbers=saved.pageNumbers;if(typeof saved.showVatBreakdown==='boolean')settings.showVatBreakdown=saved.showVatBreakdown;if(Array.isArray(saved.widths)&&saved.widths.length===9&&saved.widths.every(n=>Number.isFinite(n)&&n>0)&&Math.abs(saved.widths.reduce((a,b)=>a+b,0)-100)<0.1)settings.widths=saved.widths;}if(status)status.textContent='Print settings save to your account.';}
         catch(error){console.warn('Could not load Bill print settings:',error.message);if(status)status.textContent='Using default print settings.';}
         $('[data-paper]').value=settings.paper;$('[data-orientation]').value=settings.orientation;$('[data-margin]').value=settings.margin;$('[data-page-numbers]').checked=settings.pageNumbers;
     }
@@ -109,7 +136,7 @@
     }
     async function load(){
         const error=$('[data-load-error]');if(error){showLoadError(error.textContent);return;}
-        try{await loadSettings();picker.sync();const response=await fetch(`index.php?action=get_bill&id=${encodeURIComponent(window.billPreviewId)}`,{credentials:'same-origin'});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Could not load this Bill.');challan=data.bill;render();}
+        try{await loadSettings();picker.sync();const response=await fetch(`index.php?action=get_bill&id=${encodeURIComponent(window.billPreviewId)}`,{credentials:'same-origin'});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Could not load this Bill.');challan=data.bill;const vatControl=$('[data-vat-breakdown]');vatControl.parentElement.hidden=Number(challan.vat_included)!==1;vatControl.checked=settings.showVatBreakdown;render();}
         catch(error){showLoadError(error.message);}
     }
     $('[data-paper]').addEventListener('change',event=>{settings.paper=event.target.value;render();save();});
@@ -118,6 +145,7 @@
         const box=margins(value)?.box;const [w,h]=pageDimensions();if(!box||box[0]+box[2]>=h||box[1]+box[3]>=w)return;
         settings.margin=value;render();save();
     });
+    $('[data-vat-breakdown]').addEventListener('change',event=>{settings.showVatBreakdown=event.target.checked;render();save();});
     $('[data-down]').addEventListener('click',()=>{settings.scale=Math.max(80,settings.scale-5);render();save();});
     $('[data-up]').addEventListener('click',()=>{settings.scale=Math.min(150,settings.scale+5);render();save();});
     $('[data-page-numbers]').addEventListener('change',event=>{settings.pageNumbers=event.target.checked;render();save();});

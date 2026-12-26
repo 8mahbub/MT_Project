@@ -73,6 +73,10 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .bp-print-items th,.bp-print-items td{box-sizing:border-box;width:auto!important;min-width:0!important;max-width:none!important}
         .bp-print-items th{position:relative;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;padding-left:5px;padding-right:7px}
         .bp-print-items td{overflow-wrap:anywhere;word-break:normal}
+        .bp-vat-toggle[hidden]{display:none!important}.bp-vat-toggle{display:flex;align-items:center;gap:5px;white-space:nowrap}
+        .bp-print-summary{break-inside:avoid;margin-top:10px}.bp-print-total{justify-content:flex-end;gap:12px;padding:4px 0;border:0}
+        .bp-print-total strong{min-width:80px;text-align:right;white-space:nowrap}.bp-print-vat-note{text-align:right;font-style:italic}
+        .bp-print-words{margin-top:8px;overflow-wrap:anywhere}
     </style>
 </head>
 <body class="bill-preview-source">
@@ -88,6 +92,7 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
                 <label>Paper size<select data-paper><option value="a4">A4</option><option value="letter">Letter</option><option value="legal">Legal</option></select></label>
                 <label>Orientation<select data-orientation><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
                 <label>Margins (mm)<input data-margin type="text" value="10" placeholder="10 or 10,20,5,8"></label>
+                <label class="bp-vat-toggle" hidden><input type="checkbox" data-vat-breakdown> VAT breakdown</label>
                 <div class="bp-preview-scale"><span>Text size</span><button type="button" data-down aria-label="Decrease text size">−</button><strong data-scale>100%</strong><button type="button" data-up aria-label="Increase text size">+</button></div>
                 <label class="bp-preview-page-toggle"><input type="checkbox" data-page-numbers checked> Page numbers</label>
                 <button class="button button-primary" type="button" data-print>Print</button>
@@ -103,6 +108,6 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.billPreviewId=<?= $billId ?>;window.billCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.billCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/bill-print-preview.js?v=4" defer></script>
+    <script src="assets/js/bill-print-preview.js?v=5" defer></script>
 </body>
 </html>

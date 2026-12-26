@@ -820,7 +820,7 @@ function requireActionPermission(PDO $pdo, string $action): void
     }elseif(str_starts_with($action,'delete_')){
         if($recordId>0){if(!canDeleteAppRecord($pdo,$module,$recordId)){http_response_code(403);jsonResponse(['success'=>false,'message'=>'You do not have delete access to this record.'],403);}$capability=null;}
         else $capability='delete';
-    }elseif(in_array($action,['save_bill_correction','set_bill_issue','save_bill_status'],true)){
+    }elseif(in_array($action,['save_bill_correction','set_bill_issue','save_bill_status','save_bill_vat'],true)){
         if($recordId>0){if(!canEditAppRecord($pdo,$module,$recordId)){http_response_code(403);jsonResponse(['success'=>false,'message'=>'You do not have edit access to this record.'],403);}$capability=null;}
         else $capability='edit';
     }elseif(in_array($action,['update_employee_assignment','save_employee_assignment_progress','bulk_update_item_assignments'],true))$capability='edit';
