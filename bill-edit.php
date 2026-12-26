@@ -8,11 +8,26 @@ try{$pdo=database();ensureSchema($pdo);ensureSecuritySchema($pdo);requirePageAcc
 ?>
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Correct Bill | <?= htmlspecialchars(appCompanyProfile($pdo ?? null)['company_name'], ENT_QUOTES, 'UTF-8') ?></title><link rel="stylesheet" href="assets/css/app.css?v=20261202-brand-logo-fit"><style>
-.to-catalog-dialog [data-manual]:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.to-catalog-dialog label{display:grid;gap:4px;margin-bottom:6px}
-.to-catalog-dialog label input,.to-catalog-dialog label textarea,.to-catalog-dialog label select{width:100%;box-sizing:border-box}
-.to-catalog-dialog [data-error]{color:#a32c38}
-@media(max-width:480px){.to-catalog-dialog [data-manual]:not([hidden]){grid-template-columns:1fr}}
+.bill-add-dialog{width:min(960px,calc(100vw - 28px));max-width:none;max-height:88vh;padding:0;border:1px solid #dce2e9;border-radius:14px;background:#fff;color:#243247;box-shadow:0 20px 65px #18283d35}
+.bill-add-dialog::backdrop{background:#18283d66}
+.ba-shell{display:flex;flex-direction:column;max-height:86vh}
+.ba-header,.ba-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px}
+.ba-header h2,.ba-header p,.ba-help{margin:0}.ba-header h2{font-size:20px}.ba-header p,.ba-help,.ba-table small{color:#687689;font-size:12px}
+.ba-close{border:0;background:#eef1f5;border-radius:8px;width:32px;height:32px;font-size:22px;cursor:pointer}
+.ba-tabs{display:flex;gap:8px;padding:0 20px;border-bottom:1px solid #dce2e9}
+.ba-tabs button{border:0;border-bottom:2px solid transparent;background:transparent;padding:10px 12px;color:#64748b;cursor:pointer;font-weight:600}
+.ba-tabs button[aria-selected=true]{border-bottom-color:#d52035;color:#b91c30}
+.ba-body{padding:16px 20px;overflow:auto}.ba-label{display:grid;gap:5px;font-size:12px;font-weight:600;margin-bottom:12px}
+.bill-add-dialog input:not([type=checkbox]),.bill-add-dialog select,.bill-add-dialog textarea{border:1px solid #d4dce5;border-radius:6px;background:#fff;color:#243247;padding:7px 9px;box-sizing:border-box;min-width:0;font:inherit}
+.ba-table-wrap{overflow:auto;margin-top:10px;border:1px solid #dce2e9;border-radius:8px}
+.ba-table{border-collapse:collapse;width:100%;font-size:12px;min-width:700px}
+.ba-table th,.ba-table td{padding:9px 7px;border-bottom:1px solid #e3e8ee;text-align:left;vertical-align:middle}
+.ba-table th{background:#f3f5f8;color:#526176;font-weight:600}.ba-table tr:last-child td{border-bottom:0}
+.ba-table small{display:block;white-space:normal}.ba-table input[type=number]{width:76px}.ba-table select{width:112px}
+.ba-help{margin-top:8px}.ba-fields{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.ba-error{color:#a32c38;font-size:12px;margin:8px 0 0}.ba-footer{justify-content:flex-end;border-top:1px solid #dce2e9}
+.bill-correction-card .bill-add-trigger{display:inline-flex;align-items:center;gap:6px;margin-bottom:12px}
+@media(max-width:520px){.ba-fields{grid-template-columns:1fr}.ba-body,.ba-header,.ba-footer{padding:12px}}
 </style></head>
 <body><main class="app-shell"><aside class="sidebar"><a class="brand" href="dashboard.php"><?= appCompanyBrand($pdo ?? null) ?><span class="brand-name"><?= htmlspecialchars(appCompanyProfile($pdo ?? null)['company_name'], ENT_QUOTES, 'UTF-8') ?></span></a><p class="side-label">WORKSPACE</p><nav class="side-nav"><a class="nav-link" href="dashboard.php"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span><span>Dashboard</span></a>
 <a class="nav-link" href="clients.php"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.4-4.8 5.5-4.8 2.3 0 3.9 1 4.8 2.8M16 8h4M16 12h4M16 16h4"/></svg></span><span>Clients</span></a>
@@ -26,4 +41,4 @@ try{$pdo=database();ensureSchema($pdo);ensureSecuritySchema($pdo);requirePageAcc
 <section class="intro"><h1>Correct Bill</h1><p class="intro-copy">Adjust billed quantities and rates. TO billed and pending quantities recalculate from the corrected bill.</p></section>
 <?php if($databaseError): ?><div class="notice notice-error">Database connection failed. <a href="database-check.php">Run database check</a> and review <code>config/database.php</code>.</div><?php endif; ?>
 <div id="billEditMessage" class="notice notice-error" hidden></div><div id="billEditContent"><div class="notice">Loading bill details.</div></div><footer><?= htmlspecialchars(appCompanyProfile($pdo ?? null)['company_name'], ENT_QUOTES, 'UTF-8') ?> | Bill Correction</footer></div></main>
-<script>window.billEditId=<?= $billId ?>;</script><script src="assets/js/bill-edit.js?v=20261227-1" defer></script><script>window.appPermissions=<?= json_encode(array_combine(array_keys(appModules()), array_map(fn($module)=>currentModulePermissions($pdo,$module),array_keys(appModules()))), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;window.appModule="bills";window.canApp=(module,capability)=>{const p=window.appPermissions?.[module];return Boolean(p?.view&&(capability==="view"||p?.[capability]))};window.appUser=<?= json_encode(currentAppUser(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;</script><script src="assets/js/security-ui.js?v=20261129-3" defer></script><script src="assets/js/report-nav.js?v=20261214-nav" defer></script><script src="assets/js/reminders.js?v=20261214-1" defer></script></body></html>
+<script>window.billEditId=<?= $billId ?>;</script><script src="assets/js/bill-edit.js?v=20261227-2" defer></script><script>window.appPermissions=<?= json_encode(array_combine(array_keys(appModules()), array_map(fn($module)=>currentModulePermissions($pdo,$module),array_keys(appModules()))), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;window.appModule="bills";window.canApp=(module,capability)=>{const p=window.appPermissions?.[module];return Boolean(p?.view&&(capability==="view"||p?.[capability]))};window.appUser=<?= json_encode(currentAppUser(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;</script><script src="assets/js/security-ui.js?v=20261129-3" defer></script><script src="assets/js/report-nav.js?v=20261214-nav" defer></script><script src="assets/js/reminders.js?v=20261214-1" defer></script></body></html>

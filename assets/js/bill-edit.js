@@ -31,7 +31,9 @@ function addedRow(item,body){
     addCell(row,body.rows.length+1);
     const ref=document.createElement('td');const link=document.createElement('a');
     link.href='task-order-view.php?id='+encodeURIComponent(item.task_order_id);
-    link.textContent=item.to_number||item.project_name||'Task Order';ref.append(link);row.append(ref);
+    link.textContent=item.to_number||item.project_name||'Task Order';ref.append(link);
+    if(!item.task_order_item_id){const tag=document.createElement('small');tag.textContent='Reference / manual';tag.style.display='block';ref.append(tag);}
+    row.append(ref);
     addCell(row,item.item_name);addCell(row,item.item_description||'-');addCell(row,item.size_text||'-');
     const field=(cls,value,step)=>{const cell=document.createElement('td'),input=document.createElement('input');
         input.type='number';input.min='0';input.step=step;input.className=cls;input.value=value;
@@ -44,80 +46,105 @@ function addedRow(item,body){
     remove.onclick=()=>{row.remove();calculate();};action.append(remove);row.append(action);body.append(row);
 }
 function addItemDialog(body){
-    const dialog=document.createElement('dialog');dialog.className='to-catalog-dialog';
-    const panel=document.createElement('div');panel.className='to-catalog-dialog-content';
-    panel.innerHTML='<div class="to-catalog-dialog-heading"><h2>Add bill items</h2><button type="button" class="to-catalog-close" data-close>&times;</button></div>'+
-        '<label>Task Order<select data-order style="width:100%"></select></label>'+
-        '<div style="display:flex;gap:8px;margin:12px 0"><button type="button" class="button button-secondary" data-mode="source">TO items</button><button type="button" class="button button-secondary" data-mode="manual">New item</button></div>'+
-        '<div data-source></div><div data-manual hidden>'+
-        '<label>Item name<input data-name maxlength="190"></label><label>Description<textarea data-description></textarea></label>'+
-        '<label>Size<input data-size maxlength="100"></label><label>Unit<input data-unit value="Pcs" maxlength="40"></label>'+
-        '<label>Units per quantity<input data-factor type="number" min="0.001" step="0.001" value="1"></label>'+
-        '<label>Quantity<input data-qty type="number" min="0.01" step="0.01" value="1"></label>'+
-        '<label>Unit rate<input data-rate type="number" min="0" step="0.01" value="0"></label></div>'+
-        '<p data-error role="status"></p><button type="button" class="button button-primary" data-add>Add to bill</button>';
-    dialog.append(panel);document.body.append(dialog);
-    const q=sel=>panel.querySelector(sel),order=q('[data-order]'),source=q('[data-source]'),manual=q('[data-manual]'),error=q('[data-error]');
+    const dialog=document.createElement('dialog');dialog.className='bill-add-dialog';
+    dialog.innerHTML='<div class="ba-shell">'+
+      '<header class="ba-header"><div><h2>Add bill item</h2><p data-company></p></div><button type="button" class="ba-close" data-close aria-label="Close">&times;</button></header>'+
+      '<nav class="ba-tabs"><button type="button" data-mode="source" aria-selected="true">From Task Order</button><button type="button" data-mode="manual" aria-selected="false">New item</button></nav>'+
+      '<div class="ba-body"><label class="ba-label">Task Order<select data-order></select></label>'+
+      '<section data-source><p class="ba-help">Select items to copy or bill from the available quantity.</p><div class="ba-table-wrap"><table class="ba-table"><thead><tr><th>Select</th><th>Item / Description</th><th>Ordered</th><th>Billed</th><th>Available</th><th>Use as</th><th>Qty</th><th>Rate</th></tr></thead><tbody data-lines></tbody></table></div><p data-empty class="ba-help"></p></section>'+
+      '<section data-manual hidden><div class="ba-fields">'+
+      '<label class="ba-label">Item name<input data-name maxlength="190"></label><label class="ba-label">Description<textarea data-description rows="2"></textarea></label>'+
+      '<label class="ba-label">Size<input data-size maxlength="100"></label><label class="ba-label">Unit<input data-unit value="Pcs" maxlength="40"></label>'+
+      '<label class="ba-label">Units per quantity<input data-factor type="number" min="0.001" step="0.001" value="1"></label>'+
+      '<label class="ba-label">Quantity<input data-qty type="number" min="0.01" step="0.01" value="1"></label>'+
+      '<label class="ba-label">Unit rate<input data-rate type="number" min="0" step="0.01" value="0"></label></div></section>'+
+      '<p data-error class="ba-error" role="status"></p></div>'+
+      '<footer class="ba-footer"><button type="button" class="button button-secondary" data-cancel>Cancel</button><button type="button" class="button button-primary" data-add>Add to bill</button></footer></div>';
+    document.body.append(dialog);
+    const q=sel=>dialog.querySelector(sel),order=q('[data-order]'),source=q('[data-source]'),manual=q('[data-manual]');
+    const lines=q('[data-lines]'),empty=q('[data-empty]'),error=q('[data-error]');
+    q('[data-company]').textContent=billData.company_name||billData.customer_name||'Bill company';
     let mode='source',token=0,orders=[];
+    const valid=(n,scale,min)=>Number.isFinite(n)&&n>=min&&Math.abs(n*scale-Math.round(n*scale))<1e-7;
+    const usedSources=()=>new Set([
+        ...billData.items.map(i=>Number(i.task_order_item_id||0)),
+        ...[...body.rows].map(r=>Number(r._newItem?.task_order_item_id||0))
+    ].filter(Boolean));
     const loadItems=async()=>{
-        const current=++token;source.replaceChildren();error.textContent='';if(!order.value)return;
-        source.textContent='Loading items...';
+        const current=++token;lines.replaceChildren();empty.textContent='';error.textContent='';
+        if(!order.value){empty.textContent='Select a Task Order.';return;}
+        empty.textContent='Loading items...';
         try{
             const result=await request('index.php?action=get_billable_task_order_items&ids='+encodeURIComponent(order.value));
-            if(current!==token)return;source.replaceChildren();
-            const used=new Set([...body.rows].map(row=>Number(row._newItem?.task_order_item_id||0)).filter(Boolean));
-            billData.items.forEach(item=>{if(item.task_order_item_id)used.add(Number(item.task_order_item_id));});
-            const items=result.items.filter(item=>Number(item.remaining_quantity)>0&&!used.has(Number(item.id)));
-            if(!items.length){source.textContent='No additional pending items for this Task Order.';return;}
-            items.forEach(item=>{
-                const line=document.createElement('div');line.style.cssText='display:flex;align-items:center;gap:8px;margin:6px 0';
-                const check=document.createElement('input');check.type='checkbox';check._item=item;
-                const label=document.createElement('span');label.textContent=item.item_name+' · '+item.size_text+' · Available '+quantity(item.remaining_quantity);
-                const qty=document.createElement('input');qty.type='number';qty.min='0.01';qty.max=item.remaining_quantity;qty.step='0.01';qty.value=item.remaining_quantity;qty.style.width='75px';check._qty=qty;
-                const rate=document.createElement('input');rate.type='number';rate.min='0';rate.step='0.01';rate.value=Number(item.unit_rate).toFixed(2);rate.style.width='85px';check._rate=rate;
-                line.append(check,label,qty,rate);source.append(line);
+            if(current!==token)return;
+            empty.textContent='';const used=usedSources();
+            if(!result.items.length){empty.textContent='This Task Order has no items.';return;}
+            result.items.forEach(item=>{
+                const tr=document.createElement('tr');
+                const selectCell=document.createElement('td'),check=document.createElement('input');check.type='checkbox';
+                check.setAttribute('aria-label','Select '+item.item_name);selectCell.append(check);tr.append(selectCell);
+                const detail=document.createElement('td'),name=document.createElement('strong'),desc=document.createElement('small');
+                name.textContent=item.item_name;desc.textContent=[item.item_description,item.size_text].filter(Boolean).join(' / ');
+                detail.append(name,desc);tr.append(detail);
+                addCell(tr,quantity(item.ordered_quantity));addCell(tr,quantity(item.billed_quantity));addCell(tr,quantity(item.remaining_quantity));
+                const kindCell=document.createElement('td'),kind=document.createElement('select');
+                const canLink=Number(item.remaining_quantity)>0&&!used.has(Number(item.id));
+                if(canLink)kind.add(new Option('Pending bill','linked'));
+                kind.add(new Option('Reference copy','reference'));kind.value='reference';
+                kindCell.append(kind);tr.append(kindCell);
+                const field=(value,step)=>{const td=document.createElement('td'),input=document.createElement('input');
+                    input.type='number';input.min='0';input.step=step;input.value=value;td.append(input);tr.append(td);return input;};
+                const qty=field(quantity(canLink?item.remaining_quantity:item.ordered_quantity),'0.01');
+                const rate=field(Number(item.unit_rate).toFixed(2),'0.01');
+                kind.onchange=()=>{qty.value=quantity(kind.value==='linked'?item.remaining_quantity:item.ordered_quantity);};
+                tr._selection={item,check,kind,qty,rate};lines.append(tr);
             });
-        }catch(e){if(current===token){source.replaceChildren();error.textContent=e.message;}}
+        }catch(e){if(current===token){empty.textContent='';error.textContent=e.message;}}
     };
-    q('[data-close]').onclick=()=>dialog.close();
+    const close=()=>dialog.close();q('[data-close]').onclick=close;q('[data-cancel]').onclick=close;
     dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
-    panel.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
+    dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
+    dialog.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
         mode=button.dataset.mode;source.hidden=mode!=='source';manual.hidden=mode!=='manual';error.textContent='';
+        dialog.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-selected',String(b===button)));
+        if(mode==='source'&&!lines.rows.length)loadItems();
     });
-    order.onchange=()=>{if(mode==='source')loadItems();};
+    order.onchange=()=>{loadItems();};
     q('[data-add]').onclick=()=>{
         error.textContent='';const selected=orders.find(o=>String(o.id)===order.value);
         if(!selected){error.textContent='Select a Task Order.';return;}
-        let additions=[];
-        const valid=(n,scale,min)=>Number.isFinite(n)&&n>=min&&Math.abs(n*scale-Math.round(n*scale))<1e-7;
+        const additions=[];
         if(mode==='source'){
-            for(const check of source.querySelectorAll('input[type=checkbox]:checked')){
-                const item=check._item,qty=Number(check._qty.value),rate=Number(check._rate.value);
-                if(!valid(qty,100,.01)||qty>Number(item.remaining_quantity)||!valid(rate,100,0)){error.textContent='Check quantities and rates.';return;}
-                additions.push({...item,task_order_item_id:item.id,quantity:qty,unit_rate:rate,
+            for(const tr of lines.rows){
+                const {item,check,kind,qty,rate}=tr._selection;if(!check.checked)continue;
+                const n=Number(qty.value),r=Number(rate.value),linked=kind.value==='linked';
+                if(!valid(n,100,.01)||!valid(r,100,0)||(linked&&n>Number(item.remaining_quantity))){
+                    error.textContent='Check the selected quantities and rates.';return;}
+                additions.push({...item,task_order_item_id:linked?item.id:0,quantity:n,unit_rate:r,
                     units_per_quantity:Number(item.ordered_quantity)>0?Number(item.total_units)/Number(item.ordered_quantity):0});
             }
         }else{
             const name=q('[data-name]').value.trim(),unit=q('[data-unit]').value.trim(),factor=Number(q('[data-factor]').value);
             const qty=Number(q('[data-qty]').value),rate=Number(q('[data-rate]').value);
             if(!name||!unit||!Number.isFinite(factor)||factor<=0||!valid(qty,100,.01)||!valid(rate,100,0)){
-                error.textContent='Enter item name, unit, units, quantity and rate.';return;
-            }
+                error.textContent='Enter item name, unit, units, quantity and rate.';return;}
             additions.push({task_order_id:selected.id,to_number:selected.to_number,project_name:selected.project_name,
                 item_name:name,item_description:q('[data-description]').value.trim(),size_text:q('[data-size]').value.trim(),
                 unit,units_per_quantity:factor,quantity:qty,unit_rate:rate});
         }
         if(!additions.length){error.textContent='Select at least one item.';return;}
-        additions.forEach(item=>addedRow(item,body));calculate();dialog.close();
+        additions.forEach(item=>addedRow(item,body));calculate();close();
     };
-    dialog.showModal();order.disabled=true;error.textContent='Loading Task Orders...';
+    dialog.showModal();order.disabled=true;q('[data-add]').disabled=true;empty.textContent='Loading Task Orders...';
     request('index.php?action=list_bill_edit_orders&bill_id='+encodeURIComponent(billData.id)).then(result=>{
         orders=result.orders;order.replaceChildren(new Option('Select Task Order',''));
         orders.forEach(o=>order.add(new Option([o.to_number,o.project_name].filter(Boolean).join(' / '),o.id)));
-        const current=billData.items[0]?.task_order_id;if(current&&orders.some(o=>Number(o.id)===Number(current)))order.value=String(current);
-        order.disabled=false;error.textContent=orders.length?'':'No accessible Task Orders for this company.';loadItems();
-    }).catch(e=>{error.textContent=e.message;});
+        const current=billData.items[0]?.task_order_id;
+        if(current&&orders.some(o=>Number(o.id)===Number(current)))order.value=String(current);
+        else if(orders.length===1)order.value=String(orders[0].id);
+        order.disabled=false;q('[data-add]').disabled=false;
+        empty.textContent=orders.length?'':'No accessible Task Orders for this company.';if(order.value)loadItems();
+    }).catch(e=>{empty.textContent='';error.textContent=e.message;});
 }
 function render(bill){
     billData=bill;const root=$('#billEditContent');root.replaceChildren();
@@ -137,7 +164,7 @@ function render(bill){
         const actionCell=document.createElement('td');const remove=document.createElement('button');remove.type='button';remove.className='text-action danger-action correction-remove';remove.textContent='Remove';remove.addEventListener('click',()=>{const removed=row.dataset.removed!=='1';row.dataset.removed=removed?'1':'0';remove.textContent=removed?'Restore':'Remove';row.classList.toggle('is-removed',removed);qty.disabled=removed;rate.disabled=removed;calculate()});actionCell.append(remove);row.append(actionCell);body.append(row);
     });
     table.append(body);wrap.append(table);
-    const add=document.createElement('button');add.type='button';add.className='button button-secondary';
+    const add=document.createElement('button');add.type='button';add.className='button button-secondary bill-add-trigger';
     add.textContent='+ Add item';add.style.marginBottom='10px';add.onclick=()=>addItemDialog(body);
     card.append(add,wrap);
     const totals=document.createElement('div');totals.className='bill-document-total';const label=document.createElement('span');label.textContent='Corrected bill total';const amount=document.createElement('strong');amount.id='correctionTotal';amount.textContent='0.00';totals.append(label,amount);card.append(totals);
