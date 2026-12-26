@@ -1,0 +1,142 @@
+.reminder-topbar-actions{position:relative;display:flex;align-items:center;margin-left:auto;margin-right:10px;z-index:1200}
+.reminder-bell{position:relative;width:40px;height:40px;display:grid;place-items:center;border:1px solid #e4e8ed;border-radius:11px;background:#fff;color:#344660;cursor:pointer}
+.reminder-bell:hover{border-color:#cbd4df;background:#f9fafb}
+.reminder-bell svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.reminder-unread-badge{position:absolute;right:-5px;top:-5px;min-width:18px;height:18px;padding:0 4px;display:grid;place-items:center;border:2px solid #fff;border-radius:20px;background:#d62d3e;color:#fff;font-size:9px;font-weight:800}
+.reminder-unread-badge[hidden]{display:none}
+.reminder-notification-panel{position:absolute;top:calc(100% + 10px);right:0;width:min(390px,calc(100vw - 24px));max-height:min(540px,calc(100vh - 105px));overflow:hidden;border:1px solid #e1e6ed;border-radius:14px;background:#fff;box-shadow:0 18px 55px #142a4526;color:#26364b}
+.reminder-notification-panel[hidden]{display:none}
+.reminder-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 16px;border-bottom:1px solid #edf0f4}
+.reminder-panel-heading strong{font-size:14px}
+.reminder-permission-button{border:0;background:transparent;color:#b42332;font-size:10px;font-weight:700;cursor:pointer}
+.reminder-notification-list{max-height:470px;overflow:auto}
+.reminder-notification{width:100%;display:grid;gap:4px;padding:13px 16px;border:0;border-bottom:1px solid #f0f2f5;background:#fff;color:#47566a;text-align:left;cursor:pointer}
+.reminder-notification:hover{background:#f8fafc}
+.reminder-notification.is-unread{background:#fff8f7}
+.reminder-notification strong{color:#28384d;font-size:12px}
+.reminder-notification.is-unread strong{font-weight:800}
+.reminder-notification-date,.reminder-notification small{color:#8994a3;font-size:10px;line-height:1.45}
+.reminder-notification small{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.reminder-notification-empty{padding:30px 16px;color:#8994a3;font-size:12px;text-align:center}
+.todo-launcher-wrap{position:fixed;right:22px;bottom:20px;z-index:1190;display:flex;align-items:center;gap:4px}
+.todo-launcher{display:flex;align-items:center;gap:8px;padding:10px 15px;border:0;border-radius:24px;background:#1d3554;color:#fff;box-shadow:0 8px 25px #142a4535;font-size:12px;font-weight:800;cursor:pointer}
+.todo-launcher:hover{background:#29476b}
+.todo-hide-launcher,.todo-restore-launcher{display:none}
+.todo-launcher-wrap.is-minimized .todo-launcher,.todo-launcher-wrap.is-minimized .todo-hide-launcher{display:none}
+.todo-launcher-wrap.is-minimized .todo-restore-launcher{display:block}
+.todo-launcher-icon{width:20px;height:20px;display:grid;place-items:center;border:1px solid #ffffff80;border-radius:50%;font-size:12px}
+.todo-count{min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px;border-radius:20px;background:#d62d3e;color:#fff;font-size:9px}
+.todo-count[hidden]{display:none}
+.todo-panel{position:fixed;right:22px;bottom:76px;z-index:1191;width:min(390px,calc(100vw - 24px));max-height:min(690px,calc(100vh - 100px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #dfe5ec;border-radius:16px;background:#fff;box-shadow:0 18px 60px #142a4530;color:#26364b}
+.todo-panel[hidden]{display:none}
+.todo-panel.is-dragging{user-select:none;opacity:.97}
+.todo-panel-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;background:#1d3554;color:#fff;cursor:move;touch-action:none}
+.todo-panel-header>div{display:grid;gap:3px}
+.todo-panel-header strong{font-size:13px}
+.todo-panel-header small{color:#d0d8e2;font-size:9px}
+.todo-header-actions{display:flex!important;align-items:center;gap:6px}
+.todo-pip-open{padding:7px 9px;border:1px solid #ffffff55;border-radius:7px;background:#ffffff16;color:#fff;font-size:9px;font-weight:700;cursor:pointer}
+.todo-pip-open:hover{background:#ffffff2b}
+.todo-close{width:28px;height:28px;border:0;border-radius:7px;background:#ffffff20;color:#fff;font-size:20px;cursor:pointer}
+.todo-form{display:grid;gap:8px;padding:13px 14px;border-bottom:1px solid #edf0f4}
+.todo-form input,.todo-form textarea,.todo-form select{width:100%;min-width:0;padding:9px 10px;border:1px solid #dfe4eb;border-radius:8px;background:#fff;color:#27384d;font:11px 'DM Sans',Arial,sans-serif;outline:none}
+.todo-form input:focus,.todo-form textarea:focus,.todo-form select:focus{border-color:#7794b5;box-shadow:0 0 0 3px #dce8f5}
+.todo-form textarea{resize:vertical}
+.todo-schedule-row{display:grid;grid-template-columns:1.35fr .9fr;gap:8px}
+.todo-form-actions{display:flex;justify-content:flex-end;gap:7px}
+.todo-save,.todo-secondary,.todo-delete,.todo-cancel-edit{padding:8px 11px;border:0;border-radius:7px;font-size:10px;font-weight:700;cursor:pointer}
+.todo-save{background:#1d3554;color:#fff}
+.todo-secondary,.todo-cancel-edit{background:#eef2f6;color:#344660}
+.todo-delete{background:#fff0f0;color:#b42332}
+.todo-cancel-edit[hidden]{display:none}
+.reminder-message{margin:0;padding:7px 14px;background:#eef7f0;color:#177245;font-size:10px}
+.reminder-message.is-error{background:#fff0f0;color:#b42332}
+.reminder-message[hidden]{display:none}
+.todo-list{min-height:70px;overflow:auto;padding:7px 12px 13px}
+.todo-empty{padding:24px 10px;color:#8994a3;font-size:11px;text-align:center}
+.todo-group-title{padding:9px 4px 5px;color:#8994a3;font-size:9px;font-weight:800;letter-spacing:.65px;text-transform:uppercase}
+.todo-item{display:grid;grid-template-columns:28px minmax(0,1fr) 24px;align-items:center;gap:7px;padding:8px 4px;border-bottom:1px solid #f0f2f5}
+.todo-check{width:21px;height:21px;border:1px solid #cbd4df;border-radius:50%;background:#fff;color:#fff;font-size:11px;cursor:pointer}
+.todo-check:hover,.todo-check.is-checked{border-color:#248554;background:#248554;color:#fff}
+.todo-item.is-checked{background:#f2faf5;border-bottom-color:#d9ede0;border-radius:6px}
+.todo-item.is-checked .todo-item-summary strong{color:#177245}
+.todo-item-summary{min-width:0;display:grid;gap:4px;padding:0;border:0;background:transparent;text-align:left;cursor:pointer}
+.todo-item-summary strong{overflow:hidden;color:#344660;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.todo-item-summary small{color:#8994a3;font-size:9px}
+.todo-item-summary small:has(+ *){color:#a66a0e}
+.todo-edit-icon{border:0;background:transparent;color:#758398;font-weight:900;letter-spacing:1px;cursor:pointer}
+.reminder-detail-dialog{width:min(460px,calc(100vw - 28px));max-height:calc(100vh - 40px);padding:0;overflow:auto;border:1px solid #dfe5ec;border-radius:14px;background:#fff;color:#26364b;box-shadow:0 18px 60px #142a4530}
+.reminder-detail-dialog::backdrop{background:#14223880;backdrop-filter:blur(2px)}
+.reminder-detail-head{position:relative;padding:20px 48px 14px 20px;border-bottom:1px solid #edf0f4}
+.reminder-detail-kicker{color:#9aa5b2;font-size:9px;font-weight:800;letter-spacing:.8px}
+.reminder-detail-head h2{margin:7px 0 0;color:#1d3554;font-size:17px;line-height:1.4;overflow-wrap:anywhere}
+.reminder-detail-close{position:absolute;right:14px;top:14px;width:30px;height:30px;border:0;border-radius:8px;background:#f0f3f6;color:#526176;font-size:20px;cursor:pointer}
+.reminder-detail-time,.reminder-detail-repeat{margin:12px 20px 0;color:#58687b;font-size:11px}
+.reminder-detail-repeat{margin-top:5px;color:#8994a3}
+.reminder-detail-content{margin:15px 20px;padding:12px;border-radius:8px;background:#f8fafc;color:#43536a;font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.reminder-detail-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;padding:0 20px 16px}
+@media(max-width:700px){
+  .todo-launcher-wrap{left:50%;right:auto;bottom:76px;transform:translateX(-50%);gap:5px;touch-action:none}
+  .todo-launcher{padding:8px 13px;box-shadow:0 6px 18px #142a4535}
+  .todo-hide-launcher{display:grid;place-items:center;width:30px;height:30px;border:1px solid #ffffff50;border-radius:50%;background:#1d3554;color:#fff;font-size:17px;line-height:1;cursor:pointer}
+  .todo-restore-launcher{display:none;padding:9px 11px;border:0;border-radius:0 20px 20px 0;background:#1d3554;color:#fff;box-shadow:0 6px 18px #142a4535;font-size:10px;font-weight:800;cursor:pointer}
+  .todo-launcher-wrap.is-minimized{left:0;right:auto;bottom:104px;transform:none}
+  .todo-launcher-wrap.is-minimized .todo-restore-launcher{display:block}
+  .todo-panel{right:12px;bottom:74px;width:calc(100vw - 24px)}
+  .todo-schedule-row{grid-template-columns:1fr 1fr}
+}
+@media(max-width:600px){.reminder-topbar-actions{margin-right:4px}.reminder-bell{width:36px;height:36px}.reminder-notification-panel{right:-3px}}
+
+.todo-field-label{display:grid;gap:4px;min-width:0}.todo-field-label>span{color:#8290a0;font-size:9px;font-weight:700}
+
+@media print{.reminder-topbar-actions,.todo-launcher,.todo-panel,.reminder-detail-dialog{display:none!important}}
+
+.todo-form[hidden],.todo-list[hidden]{display:none!important}
+.todo-priority-toggle{display:flex;align-items:center;gap:7px;color:#526176;font-size:10px;font-weight:700;cursor:pointer}
+.todo-priority-toggle input{width:15px;height:15px;padding:0;box-sizing:border-box;accent-color:#d89a00}
+.todo-schedule-help{color:#8994a3;font-size:9px;line-height:1.4}
+.todo-detail-form{display:grid;gap:12px;padding:16px 20px 14px;border-top:1px solid #edf0f4}
+.todo-detail-form input,.todo-detail-form textarea,.todo-detail-form select{width:100%;min-width:0;box-sizing:border-box;padding:9px 10px;border:1px solid #dfe4eb;border-radius:8px;background:#fff;color:#27384d;font:12px 'DM Sans',Arial,sans-serif;outline:none}
+.todo-detail-form input:focus,.todo-detail-form textarea:focus,.todo-detail-form select:focus{border-color:#7794b5;box-shadow:0 0 0 3px #dce8f5}
+.todo-detail-form textarea{resize:vertical}
+.todo-detail-form>.todo-save{justify-self:end}
+.todo-detail-form .todo-priority-toggle{padding-top:2px}
+.todo-completion-label{display:grid;gap:6px;margin:0 20px 14px;color:#718096;font-size:10px;font-weight:700}
+.todo-completion-label textarea{box-sizing:border-box;width:100%;padding:9px 10px;border:1px solid #dfe4eb;border-radius:8px;color:#27384d;font:12px 'DM Sans',Arial,sans-serif;resize:vertical}
+.todo-tabs{display:flex;gap:5px;padding:8px 10px 0;border-bottom:1px solid #edf0f4;background:#fff}
+.todo-tabs button{flex:1;padding:8px 5px;border:0;border-bottom:2px solid transparent;background:transparent;color:#718096;font:700 10px 'DM Sans',Arial,sans-serif;cursor:pointer;white-space:nowrap}
+.todo-tabs button:hover{color:#1d3554;background:#f8fafc}
+.todo-tabs button.is-active{border-color:#d62d3e;color:#1d3554}
+.todo-item{grid-template-columns:24px 22px minmax(0,1fr) 24px}
+.todo-item.is-important .todo-item-summary strong{color:#9a6700}
+.todo-star{width:22px;height:24px;padding:0;border:0;background:transparent;color:#aab3be;font-size:17px;line-height:1;cursor:pointer}
+.todo-star:hover,.todo-star.is-important{color:#e2a400}
+.todo-history-item{display:grid;gap:6px;padding:11px 5px;border-bottom:1px solid #edf0f4}
+.todo-history-heading{display:grid;gap:4px}
+.todo-history-heading strong{color:#344660;font-size:11px;overflow-wrap:anywhere}
+.todo-history-heading span,.todo-history-scheduled{color:#8994a3;font-size:9px;line-height:1.45}
+.todo-history-details,.todo-history-comment{margin:0;color:#526176;font-size:10px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.todo-history-comment{padding:7px 8px;border-radius:6px;background:#f7f9fb}
+.todo-completion-label{display:grid;gap:6px;margin:14px 20px 10px;color:#66758a;font-size:10px;font-weight:700}
+.todo-completion-label textarea{width:100%;min-height:66px;padding:8px;border:1px solid #dfe4eb;border-radius:7px;color:#27384d;font:11px/1.45 'DM Sans',Arial,sans-serif;resize:vertical}
+
+/* Keep the To-Do controls inside the left workspace sidebar on desktop. */
+.todo-sidebar-dock{position:relative;z-index:30;flex:0 0 auto;min-width:0;margin:6px 3px 0}
+.todo-sidebar-dock .todo-launcher-wrap{position:static;width:100%;right:auto;bottom:auto;transform:none}
+.todo-sidebar-dock .todo-launcher{width:100%;justify-content:flex-start;border-radius:7px;padding:8px 10px;box-shadow:none}
+.todo-sidebar-dock .todo-hide-launcher{display:grid;place-items:center;width:27px;height:27px;border:1px solid #ffffff50;border-radius:6px;background:#ffffff12;color:#fff;font-size:15px;cursor:pointer}
+.todo-sidebar-dock .todo-restore-launcher{padding:8px 10px;border:0;border-radius:7px;background:#1d3554;color:#fff;font-size:10px;font-weight:800;cursor:pointer}
+.todo-sidebar-dock .todo-panel{position:static;width:100%;max-height:min(42vh,420px);border-color:#ffffff22;border-radius:10px;box-shadow:0 8px 24px #07172b55}
+.todo-sidebar-dock .todo-panel[hidden]{display:none}
+.todo-sidebar-dock .todo-panel-header{cursor:default;padding:9px 10px}
+.todo-sidebar-dock .todo-panel-header small{font-size:8px}
+.todo-sidebar-dock .todo-form{gap:6px;padding:9px}
+.todo-sidebar-dock .todo-tabs{padding:6px 8px 0}
+.todo-sidebar-dock .todo-list{min-height:42px;max-height:17vh;padding:5px 8px 8px}
+@media(max-width:700px){
+  .todo-sidebar-dock{position:fixed;inset:0;z-index:1190;margin:0;pointer-events:none}
+  .todo-sidebar-dock .todo-launcher-wrap{position:absolute;left:8px;top:48%;right:auto;bottom:auto;width:auto;transform:none;pointer-events:auto}
+  .todo-sidebar-dock .todo-launcher{width:auto;padding:8px 12px;box-shadow:0 6px 18px #142a4535}
+  .todo-sidebar-dock .todo-panel{position:fixed;left:8px;top:10vh;right:auto;bottom:auto;width:min(360px,calc(100vw - 16px));max-height:75vh;pointer-events:auto}
+  .todo-sidebar-dock .todo-list{max-height:34vh}
+}

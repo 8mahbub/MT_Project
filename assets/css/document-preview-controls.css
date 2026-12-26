@@ -1,0 +1,10 @@
+.doc-margin-picker{position:relative;display:grid;gap:4px;align-self:end;font:600 10px Arial,sans-serif;color:#526176}
+.doc-margin-picker>button{height:35px;border:1px solid #cbd5e1;border-radius:6px;background:white;color:#172b4d;padding:0 8px;font:12px Arial,sans-serif;cursor:pointer}
+.doc-margin-panel{position:absolute;top:calc(100% + 4px);right:0;z-index:100;display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;padding:8px;background:white;border:1px solid #cbd5e1;border-radius:7px;box-shadow:0 3px 12px #18223020}
+.doc-margin-panel[hidden]{display:none}
+.doc-margin-panel label{display:grid;gap:2px;font:11px Arial,sans-serif;color:#526176}
+.doc-margin-panel input{box-sizing:border-box;width:48px;min-width:0;height:25px;padding:2px 4px;border:1px solid #cbd5e1;border-radius:4px;font:12px Arial,sans-serif;appearance:textfield}
+.doc-margin-panel input::-webkit-inner-spin-button,.doc-margin-panel input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.doc-column-handle{position:absolute;right:-4px;top:0;bottom:0;width:8px;z-index:2;cursor:col-resize;touch-action:none}
+.doc-column-handle:hover{background:#3974b955}
+@media print{.doc-column-handle{display:none!important}}
