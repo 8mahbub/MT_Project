@@ -1,0 +1,25 @@
+# Local configuration and credentials
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.p12
+*local.php
+*secrets*
+# User uploads and backups
+/uploads/
+/assets/uploads/
+*.zip
+*.7z
+*.bak
+*.log
+*.sql
+!database.sql
+/backups/
+# Editor and system files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
