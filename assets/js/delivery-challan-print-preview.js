@@ -2,7 +2,7 @@
     'use strict';
     const $=selector=>document.querySelector(selector);
     const pageSizes={a4:[210,297],letter:[215.9,279.4],legal:[215.9,355.6]};
-    const defaults={paper:'a4',orientation:'portrait',margin:'10',scale:100,pageNumbers:true,widths:[5,18,30,13,10,10,14]};
+    const defaults={paper:'a4',orientation:'portrait',margin:'10',scale:100,pageNumbers:true,printLetterhead:true,letterheadSpace:30,widths:[5,18,30,13,10,10,14]};
     let settings={...defaults};
     let challan=null;
     let saveQueue=Promise.resolve();
@@ -23,11 +23,16 @@
     function formatDate(value){if(!value)return'';const date=new Date(String(value).replace(' ','T'));return Number.isNaN(date.getTime())?'':date.toLocaleDateString();}
     function buildHeader(){
         const fragment=document.createDocumentFragment();
-        const letterhead=document.createElement('div');letterhead.className='dc-print-letterhead';
-        const brand=document.createElement('div');brand.className='dc-print-brand';const template=$('#dcBrandTemplate');if(template)brand.append(...[...template.childNodes].map(node=>node.cloneNode(true)));
-        const company=document.createElement('div');company.className='dc-print-company';const name=document.createElement('strong');name.textContent=window.deliveryCompanyName||'';company.append(name);
-        if(String(window.deliveryCompanyAddress||'').trim()){const address=document.createElement('span');address.textContent=window.deliveryCompanyAddress;company.append(address);}
-        letterhead.append(brand,company);fragment.append(letterhead);
+        if(settings.printLetterhead){
+            const letterhead=document.createElement('div');letterhead.className='dc-print-letterhead';
+            const brand=document.createElement('div');brand.className='dc-print-brand';const template=$('#dcBrandTemplate');if(template)brand.append(...[...template.childNodes].map(node=>node.cloneNode(true)));
+            const company=document.createElement('div');company.className='dc-print-company';const name=document.createElement('strong');name.textContent=window.deliveryCompanyName||'';company.append(name);
+            if(String(window.deliveryCompanyAddress||'').trim()){const address=document.createElement('span');address.textContent=window.deliveryCompanyAddress;company.append(address);}
+            letterhead.append(brand,company);fragment.append(letterhead);
+        }else{
+            const space=document.createElement('div');space.className='dc-print-letterhead-space';
+            space.style.height=settings.letterheadSpace+'mm';fragment.append(space);
+        }
         const top=document.createElement('div');top.className='dc-print-header';
         const left=document.createElement('div');left.className='dc-print-left-info';
         const toNumbers=(challan.task_orders||[]).map(ref=>ref.to_number||'').filter(Boolean).join(' / ');
@@ -82,8 +87,11 @@
     }
     async function loadSettings(){
         const status=$('[data-status]');
-        try{const saved=await window.MTUiPreferences.get(scope,preferenceKey);if(saved&&typeof saved==='object'){if(['a4','letter','legal'].includes(saved.paper))settings.paper=saved.paper;if(['portrait','landscape'].includes(saved.orientation))settings.orientation=saved.orientation;if(margins(saved.margin))settings.margin=String(saved.margin);if(Number.isFinite(Number(saved.scale)))settings.scale=Math.min(150,Math.max(80,Number(saved.scale)));if(typeof saved.pageNumbers==='boolean')settings.pageNumbers=saved.pageNumbers;if(Array.isArray(saved.widths)&&saved.widths.length===7&&saved.widths.every(n=>Number.isFinite(n)&&n>0)&&Math.abs(saved.widths.reduce((a,b)=>a+b,0)-100)<0.1)settings.widths=saved.widths;}if(status)status.textContent='Print settings save to your account.';}
+        try{const saved=await window.MTUiPreferences.get(scope,preferenceKey);if(saved&&typeof saved==='object'){if(['a4','letter','legal'].includes(saved.paper))settings.paper=saved.paper;if(['portrait','landscape'].includes(saved.orientation))settings.orientation=saved.orientation;if(margins(saved.margin))settings.margin=String(saved.margin);if(Number.isFinite(Number(saved.scale)))settings.scale=Math.min(150,Math.max(80,Number(saved.scale)));if(typeof saved.pageNumbers==='boolean')settings.pageNumbers=saved.pageNumbers;if(typeof saved.printLetterhead==='boolean')settings.printLetterhead=saved.printLetterhead;if(Number.isFinite(Number(saved.letterheadSpace)))settings.letterheadSpace=Math.min(100,Math.max(0,Number(saved.letterheadSpace)));if(Array.isArray(saved.widths)&&saved.widths.length===7&&saved.widths.every(n=>Number.isFinite(n)&&n>0)&&Math.abs(saved.widths.reduce((a,b)=>a+b,0)-100)<0.1)settings.widths=saved.widths;}if(status)status.textContent='Print settings save to your account.';}
         catch(error){console.warn('Could not load Delivery Challan print settings:',error.message);if(status)status.textContent='Using default print settings.';}
+        $('[data-letterhead]').checked=settings.printLetterhead;
+        $('[data-letterhead-space]').value=settings.letterheadSpace;
+        $('[data-letterhead-space]').disabled=settings.printLetterhead;
         $('[data-paper]').value=settings.paper;$('[data-orientation]').value=settings.orientation;$('[data-margin]').value=settings.margin;$('[data-page-numbers]').checked=settings.pageNumbers;
     }
     function printPages(){
@@ -109,6 +117,14 @@
     });
     $('[data-down]').addEventListener('click',()=>{settings.scale=Math.max(80,settings.scale-5);render();save();});
     $('[data-up]').addEventListener('click',()=>{settings.scale=Math.min(150,settings.scale+5);render();save();});
+    $('[data-letterhead]').addEventListener('change',event=>{
+        settings.printLetterhead=event.target.checked;$('[data-letterhead-space]').disabled=settings.printLetterhead;render();save();
+    });
+    $('[data-letterhead-space]').addEventListener('change',event=>{
+        const value=Number(event.target.value);
+        settings.letterheadSpace=Number.isFinite(value)?Math.min(100,Math.max(0,value)):30;
+        event.target.value=settings.letterheadSpace;render();save();
+    });
     $('[data-page-numbers]').addEventListener('change',event=>{settings.pageNumbers=event.target.checked;render();save();});
     $('[data-print]').addEventListener('click',printPages);
     $('[data-close]').addEventListener('click',()=>{location.href=`delivery-challan-view.php?id=${encodeURIComponent(window.deliveryChallanId)}`;});

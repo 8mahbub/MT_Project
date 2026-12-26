@@ -47,6 +47,9 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .dc-print-left-info{min-width:0}.dc-print-to-date{display:flex;justify-content:space-between;gap:12px;margin:0 0 8px}
         .dc-print-to-number,.dc-print-date{display:flex;gap:7px;min-width:0;font-size:calc(11px * var(--dc-print-scale,1));line-height:1.4}.dc-print-to-number strong,.dc-print-date strong{flex:none}.dc-print-to-number span,.dc-print-date span{min-width:0;overflow-wrap:anywhere}
         .dc-print-client-details{display:grid;gap:4px;margin:0}.dc-print-client-row{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px;align-items:start;font-size:calc(11px * var(--dc-print-scale,1));line-height:1.4}.dc-print-client-row dt,.dc-print-client-row dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}.dc-print-client-row dt{font-weight:700}.dc-print-client-row dt::after{content:":";margin-left:2px}
+        .dc-preview-page-content .dc-print-title{font-size:calc(36px * var(--dc-print-scale,1))!important;font-weight:800;line-height:1.12;letter-spacing:.035em}
+        .dc-print-letterhead-space{box-sizing:border-box}
+        .dc-preview-page-toggle{display:flex!important;align-items:center;gap:6px;white-space:nowrap;height:34px}
         .dc-print-title{margin:0 0 7px;text-align:right;font-size:calc(18px * var(--dc-print-scale,1));font-weight:700;letter-spacing:.035em;color:#172b4d}
         .dc-print-ref-table{display:grid;margin:0;border:1px solid #737d8b}.dc-print-ref-row{display:grid;grid-template-columns:minmax(90px,.8fr) minmax(0,1.2fr);min-height:26px}.dc-print-ref-row+ .dc-print-ref-row{border-top:1px solid #aeb8c5}.dc-print-ref-row dt,.dc-print-ref-row dd{display:flex;align-items:center;margin:0;padding:4px 6px;font-size:calc(10px * var(--dc-print-scale,1));overflow-wrap:anywhere}.dc-print-ref-row dt{border-right:1px solid #aeb8c5;font-weight:700}.dc-print-ref-row dd{min-height:20px}
         .dc-print-subject{width:100%;margin:8px 0 14px;overflow-wrap:anywhere;line-height:1.45}.dc-print-subject>strong{display:inline-block;margin-right:5px;font-size:calc(12px * var(--dc-print-scale,1));font-weight:700}.dc-print-subject>div{display:inline;min-height:22px;font-size:calc(14px * var(--dc-print-scale,1));font-weight:600;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
@@ -86,6 +89,8 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
                 <label>Orientation<select data-orientation><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
                 <label>Margins (mm)<input data-margin type="text" value="10" placeholder="10 or 10,20,5,8"></label>
                 <div class="dc-preview-scale"><span>Text size</span><button type="button" data-down aria-label="Decrease text size">−</button><strong data-scale>100%</strong><button type="button" data-up aria-label="Increase text size">+</button></div>
+                <label class="dc-preview-page-toggle"><input type="checkbox" data-letterhead checked> Print letterhead</label>
+                <label>Letterhead space (mm)<input type="number" min="0" max="100" step="1" data-letterhead-space value="30" style="width:76px;height:34px"></label>
                 <label class="dc-preview-page-toggle"><input type="checkbox" data-page-numbers checked> Page numbers</label>
                 <button class="button button-primary" type="button" data-print>Print</button>
                 <button class="button button-secondary" type="button" data-close>Back</button>
@@ -100,6 +105,6 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.deliveryChallanId=<?= $challanId ?>;window.deliveryCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.deliveryCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/delivery-challan-print-preview.js?v=20261215-12" defer></script>
+    <script src="assets/js/delivery-challan-print-preview.js?v=20261227-1" defer></script>
 </body>
 </html>
