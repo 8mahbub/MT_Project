@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/config/schema.php';
 require_once __DIR__ . '/config/security.php';
+require_once __DIR__ . '/config/company-receiving.php';
 
 function jsonResponse(array $data, int $status = 200): never
 {
@@ -240,8 +241,22 @@ if ($action !== '') {
         if ($action === 'mark_reminder_read' && $_SERVER['REQUEST_METHOD']==='POST') {
             $pdo->prepare('UPDATE mt_reminder_notifications SET is_read=1,read_at=NOW() WHERE id=:id AND user_id=:user')->execute(['id'=>(int)($_POST['id']??0),'user'=>currentOwnerId()]);jsonResponse(['success'=>true]);
         }
-        if (in_array($action, ['list_users', 'save_user', 'save_user_permissions', 'delete_user', 'set_user_active', 'list_user_data_access', 'save_user_data_access', 'save_company_profile'], true)) {
+        if (in_array($action, ['list_users', 'save_user', 'save_user_permissions', 'delete_user', 'set_user_active', 'list_user_data_access', 'save_user_data_access', 'save_company_profile', 'list_receiving_methods', 'save_receiving_method', 'delete_receiving_method'], true)) {
             requireAdmin($pdo);
+            if ($action === 'list_receiving_methods' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+                jsonResponse(['success'=>true]+listCompanyReceivingMethods($pdo));
+            }
+            if ($action === 'save_receiving_method' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+                try { $id=saveCompanyReceivingMethod($pdo,$_POST); }
+                catch (InvalidArgumentException $error) { jsonResponse(['success'=>false,'message'=>$error->getMessage()],422); }
+                jsonResponse(['success'=>true,'id'=>$id,'message'=>'Payment method saved.']);
+            }
+            if ($action === 'delete_receiving_method' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+                $id=filter_var($_POST['id']??null,FILTER_VALIDATE_INT);
+                if (!$id || $id<1) jsonResponse(['success'=>false,'message'=>'Invalid payment method ID.'],422);
+                $pdo->prepare('DELETE FROM mt_company_receiving_methods WHERE id=?')->execute([$id]);
+                jsonResponse(['success'=>true,'message'=>'Payment method deleted.']);
+            }
             if ($action === 'save_company_profile' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 $companyName=trim((string)($_POST['company_name']??''));$address=trim((string)($_POST['address']??''));$phone=trim((string)($_POST['phone']??''));$email=trim((string)($_POST['email']??''));
                 if($companyName===''||mb_strlen($companyName)>190)jsonResponse(['success'=>false,'message'=>'Enter a company name up to 190 characters.'],422);
@@ -1126,7 +1141,7 @@ if ($action !== '') {
         }
 
         if ($action === 'get_bill') {
-            $stmt = $pdo->prepare("SELECT b.*, c.customer_name, co.company_name, " . recordEditFlagSql('b','bills') . ', ' . recordDeleteFlagSql('b') . ",
+            $stmt = $pdo->prepare("SELECT b.*, c.customer_name, co.company_name, COALESCE(b.company_id,c.company_id) AS receiving_company_id, " . recordEditFlagSql('b','bills') . ', ' . recordDeleteFlagSql('b') . ",
                     CASE WHEN status.status_code='Deleted' THEN 'Deleted'
                          WHEN COALESCE(status.settled_short,0)=1 OR (b.total_amount>0 AND COALESCE(payments.total_received,0)+COALESCE(discounts.total_discount,0)>=b.total_amount) THEN 'Paid'
                          WHEN COALESCE(status.status_code,'Due')='Issue' THEN 'Issue'
@@ -1155,6 +1170,7 @@ if ($action !== '') {
                 WHERE bi.bill_id=:id ORDER BY bi.serial_no, bi.id");
             $stmt->execute(['id' => $bill['id']]);
             $bill['items'] = $stmt->fetchAll();
+            $bill['receiving_methods'] = receivingMethodsForCompany($pdo,(int)($bill['receiving_company_id']??0));
             $stmt = $pdo->prepare('SELECT id,status_code,received_amount,settled_short,follow_up_at,note,created_at
                 FROM mt_bill_status_updates WHERE bill_id=:id ORDER BY id DESC');
             $stmt->execute(['id' => $bill['id']]);

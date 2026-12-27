@@ -41,6 +41,21 @@
         const right=document.createElement('div');right.className='bp-print-recipient';const label=document.createElement('strong');label.textContent='Bill to';right.append(label);
         const client=document.createElement('div');client.textContent=challan.company_name||challan.customer_name||'';right.append(client);
         if(challan.company_name&&challan.customer_name){const person=document.createElement('div');person.textContent=challan.customer_name;right.append(person);}
+        if((challan.receiving_methods||[]).length){
+            const payments=document.createElement('div');payments.className='bp-print-payment-methods';
+            const heading=document.createElement('strong');heading.textContent='Payment method';payments.append(heading);
+            for(const method of challan.receiving_methods){
+                const entry=document.createElement('div');entry.className='bp-print-payment-method';
+                const name=document.createElement('div');name.textContent=method.label;entry.append(name);
+                for(const [key,label] of [['bank_name','Bank'],['account_name','Account name'],['account_number','Account number'],['branch','Branch'],['routing_number','Routing number'],['wallet_provider','Wallet']]){
+                    if(!method[key])continue;
+                    const line=document.createElement('div');line.textContent=label+': '+method[key];entry.append(line);
+                }
+                if(method.instructions){const line=document.createElement('div');line.className='bp-print-payment-instructions';line.textContent=method.instructions;entry.append(line);}
+                payments.append(entry);
+            }
+            right.append(payments);
+        }
         top.append(left,right);fragment.append(top);
         const subject=document.createElement('div');subject.className='bp-print-subject';subject.textContent=challan.subject||'';fragment.append(subject);
         const refs=[...new Set((challan.items||[]).map(item=>item.to_number||item.project_name).filter(Boolean))];

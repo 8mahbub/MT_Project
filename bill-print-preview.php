@@ -89,6 +89,10 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .bp-signature-size{grid-area:1/1;visibility:hidden}
         .bp-signature-caption{grid-area:1/1}
 
+        .bp-print-payment-methods{margin-top:12px;text-align:left;overflow-wrap:anywhere}
+        .bp-print-payment-methods>strong{display:block}
+        .bp-print-payment-method{margin-top:5px;line-height:1.35}
+        .bp-print-payment-instructions{white-space:pre-line}
     </style>
 </head>
 <body class="bill-preview-source">
@@ -124,6 +128,6 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.billPreviewId=<?= $billId ?>;window.billCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.billCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/bill-print-preview.js?v=10" defer></script>
+    <script src="assets/js/bill-print-preview.js?v=11-receiving-methods" defer></script>
 </body>
 </html>

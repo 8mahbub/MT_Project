@@ -178,7 +178,7 @@ function ensureTaskOrderItemNoteSchema(PDO $pdo): void
     if ((int)$table) $pdo->exec('ALTER TABLE mt_task_order_items ADD COLUMN item_note TEXT NULL AFTER item_description');
 }
 
-function ensureSchema(PDO $pdo): void
+function ensureCoreSchema(PDO $pdo): void
 {
     // Run DDL/data migrations once per version, never on every page/API request.
     $markerKey='schema_bootstrap_20261130_v1';
@@ -823,3 +823,34 @@ function ensureBillNumberSchema(PDO $pdo): void
     $pdo->prepare('INSERT IGNORE INTO mt_schema_migrations (migration_key) VALUES (:key)')->execute(['key'=>'bill_reference_number_company_scope_v2']);
 }
 
+
+function ensureSchema(PDO $pdo): void
+{
+    ensureCoreSchema($pdo);
+    $marker = $pdo->prepare('SELECT 1 FROM mt_schema_migrations WHERE migration_key=?');
+    $marker->execute(['company_receiving_methods_v1']);
+    if ($marker->fetchColumn()) return;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS mt_company_receiving_methods (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        label VARCHAR(190) NOT NULL,
+        method_type VARCHAR(20) NOT NULL,
+        account_name VARCHAR(190) NOT NULL DEFAULT '',
+        account_number VARCHAR(100) NOT NULL DEFAULT '',
+        bank_name VARCHAR(190) NOT NULL DEFAULT '',
+        branch VARCHAR(190) NOT NULL DEFAULT '',
+        routing_number VARCHAR(100) NOT NULL DEFAULT '',
+        wallet_provider VARCHAR(100) NOT NULL DEFAULT '',
+        instructions TEXT NOT NULL,
+        is_active TINYINT(1) NOT NULL DEFAULT 1,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS mt_company_receiving_method_companies (
+        method_id INT UNSIGNED NOT NULL,
+        company_id INT UNSIGNED NOT NULL,
+        PRIMARY KEY (method_id,company_id),
+        KEY idx_receiving_company (company_id),
+        CONSTRAINT fk_receiving_method FOREIGN KEY (method_id) REFERENCES mt_company_receiving_methods(id) ON DELETE CASCADE,
+        CONSTRAINT fk_receiving_company FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $pdo->prepare('INSERT IGNORE INTO mt_schema_migrations (migration_key) VALUES (?)')->execute(['company_receiving_methods_v1']);
+}
