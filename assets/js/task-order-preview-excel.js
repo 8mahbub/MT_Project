@@ -48,18 +48,49 @@
             while(end<last&&width<needed)width+=columnPixels[++end];
             push([cell(el,0,end,value,{align:'left',edges:{},...overrides})]);
         }
+        function labelValueCells(key,valueEl,value,start,end,cut){
+            return [
+                cell(key,start,cut-1,key.textContent.trim(),{bold:false,align:'left',edges:{}}),
+                cell(valueEl,cut,end,value,{bold:true,align:'left',edges:{}})
+            ];
+        }
+        function labelCut(key,start,end){
+            const needed=textWidth(key.textContent.trim())+12;
+            let cut=start+1,width=columnPixels[start];
+            while(cut<end&&width<needed)width+=columnPixels[cut++];
+            return cut;
+        }
+        function metaRows(entries,start,end){
+            if(!entries.length)return [];
+            const pairs=entries.map(el=>({
+                el,key:el.querySelector(':scope > span'),value:el.querySelector(':scope > strong')
+            }));
+            if(start===end){
+                return pairs.flatMap(({el,key,value})=>key&&value?[
+                    [cell(key,start,end,key.textContent.trim(),{bold:false,align:'left',edges:{}})],
+                    [cell(value,start,end,value.textContent.trim(),{bold:true,align:'left',edges:{}})]
+                ]:[[cell(el,start,end)]]);
+            }
+            const needed=Math.max(...pairs.map(({key})=>key?textWidth(key.textContent.trim()):0))+12;
+            let cut=start+1,width=columnPixels[start];
+            while(cut<end&&width<needed)width+=columnPixels[cut++];
+            return pairs.map(({el,key,value})=>key&&value?
+                labelValueCells(key,value,value.textContent.trim(),start,end,cut):[cell(el,start,end)]);
+        }
         function header(el){
             const title=el.querySelector('.to-view-title');if(title)full(title,{align:'center',bold:true,underline:true});
-            const name=el.querySelector('.to-order-name-entry');if(name)full(name);
+            const name=el.querySelector('.to-order-name-entry');if(name)metaRows([name],0,last).forEach(cells=>push(cells));
             const left=[...el.querySelectorAll('.to-order-details-two-col .to-order-meta-column:first-child .to-order-meta-entry')];
             const right=[...el.querySelectorAll('.to-order-details-two-col .to-order-meta-column:nth-child(2) .to-order-meta-entry')];
-            const split=count>1?boundary(.55,1,last):0;
-            for(let i=0;i<Math.max(left.length,right.length);i++){
-                const a=left[i],b=right[i];
-                if(count===1){if(a)full(a);if(b)full(b);continue;}
-                const cells=[];if(a)cells.push(cell(a,0,split-1));if(b)cells.push(cell(b,split,last));push(cells);
+            if(count>=4){
+                const split=boundary(.55,2,count-2);
+                const a=metaRows(left,0,split-1),b=metaRows(right,split,last);
+                for(let i=0;i<Math.max(a.length,b.length);i++)push([...(a[i]||[]),...(b[i]||[])]);
+            }else{
+                [...metaRows(left,0,last),...metaRows(right,0,last)].forEach(cells=>push(cells));
             }
-            el.querySelectorAll('.to-order-meta-bottom .to-order-meta-entry').forEach(x=>full(x));gap();
+            const bottom=[...el.querySelectorAll('.to-order-meta-bottom .to-order-meta-entry')];
+            metaRows(bottom,0,last).forEach(cells=>push(cells));gap();
         }
         function itemTable(table){
             const head=table.tHead?.rows[0];if(!head)return;
@@ -139,8 +170,11 @@
                 }
                 if(block.matches('.to-reference-document-group')){
                     const title=block.querySelector('.to-reference-document-title');
+                    const values=block.querySelector('.to-reference-document-links');
                     const links=[...block.querySelectorAll('.to-reference-document-links a')];
-                    compact(block,[title?.innerText.trim(),links.map(a=>a.innerText.trim()).join(', ')].filter(Boolean).join(': '));
+                    if(title&&values&&count>1){
+                        push(labelValueCells(title,values,links.map(a=>a.innerText.trim()).join(', '),0,last,labelCut(title,0,last)));
+                    }else compact(block);
                     gap();continue;
                 }
                 compact(block);gap();
