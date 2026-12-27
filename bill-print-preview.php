@@ -144,6 +144,7 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
                 <div class="bp-preview-scale"><span>Text size</span><button type="button" data-down aria-label="Decrease text size">−</button><strong data-scale>100%</strong><button type="button" data-up aria-label="Increase text size">+</button></div>
                 <label class="bp-preview-page-toggle"><input type="checkbox" data-page-numbers checked> Page numbers</label>
                 <button class="button button-primary" type="button" data-print>Print</button>
+                <button class="button button-secondary" type="button" data-export-excel disabled>Export Excel</button>
                 <button class="button button-secondary" type="button" data-close>Back</button>
             </div>
         </header>
@@ -156,6 +157,8 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.billPreviewId=<?= $billId ?>;window.billCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.billCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/bill-print-preview.js?v=16-signatory-company" defer></script>
+    <script src="assets/js/preview-xlsx.js?v=1" defer></script>
+    <script src="assets/js/bill-preview-excel.js?v=1" defer></script>
+    <script src="assets/js/bill-print-preview.js?v=17-excel" defer></script>
 </body>
 </html>

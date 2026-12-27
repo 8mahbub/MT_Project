@@ -260,7 +260,7 @@
             foot=totalsFooter(table,amounts);current.content.append(notes);
         }
         if(settings.pageNumbers)pages.forEach((entry,index)=>{const number=document.createElement('span');number.className='bp-print-page-number';number.textContent=`Page ${index+1} of ${pages.length}`;number.style.cssText=`position:absolute;right:5mm;bottom:3mm;color:#768396;font-size:calc(12px * ${settings.scale/100})`;entry.page.append(number);});
-        fitPages();$('[data-scale]').textContent=`${settings.scale}%`;
+        fitPages();$('[data-scale]').textContent=`${settings.scale}%`;$('[data-export-excel]').disabled=false;
     }
     function fitPages(){const stage=$('.bp-preview-stage');if(!stage)return;const max=Math.max(240,stage.clientWidth-40);document.querySelectorAll('.bp-preview-page').forEach(page=>{const scale=Math.min(1,max/page.offsetWidth);page.style.transform=`scale(${scale})`;page.style.transformOrigin='top center';page.style.marginBottom=`${(scale-1)*page.offsetHeight}px`;});}
     function showLoadError(message){$('[data-status]').textContent=message;const notice=document.createElement('div');notice.className='bp-preview-load-error';notice.textContent=message;const stage=$('[data-pages]');if(stage)stage.replaceChildren(notice);}
@@ -326,6 +326,19 @@
     $('[data-up]').addEventListener('click',()=>{settings.scale=Math.min(150,settings.scale+5);render();save();});
     $('[data-page-numbers]').addEventListener('change',event=>{settings.pageNumbers=event.target.checked;render();save();});
     $('[data-print]').addEventListener('click',printPages);
+    $('[data-export-excel]').addEventListener('click',async()=>{
+        const button=$('[data-export-excel]'),status=$('[data-status]');
+        if(!challan)return;
+        button.disabled=true;status.textContent='Preparing Excel file...';
+        try{
+            const safe=String(challan.bill_number||challan.id||'Bill').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100);
+            await window.PreviewXlsx.download({pages:[...document.querySelectorAll('.bp-preview-page')],collect:window.BillPreviewExcel.collect,
+                options:{paper:settings.paper,orientation:settings.orientation,margins:margins(settings.margin)?.box,pageNumbers:settings.pageNumbers},
+                filename:'Bill-'+safe+'.xlsx',sheetName:'Bill'});
+            status.textContent='Excel file downloaded.';
+        }catch(error){status.textContent='Excel export failed: '+error.message;console.error(error);}
+        finally{button.disabled=false;}
+    });
     $('[data-close]').addEventListener('click',()=>{location.href=`bill-view.php?id=${encodeURIComponent(window.billPreviewId)}`;});
     window.addEventListener('resize',fitPages);load();
 })();
