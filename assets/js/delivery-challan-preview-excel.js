@@ -86,11 +86,12 @@
             parts.forEach((part,i)=>{
                 const next=i===parts.length-1?count:boundary((i+1)/parts.length,start+1,count-(parts.length-i-1));
                 const available=columnPixels.slice(start,next).reduce((a,b)=>a+b,0)-12;
-                const lineWidth=Math.min(42*96/25.4,available),mark='\u2500';
-                const line=mark.repeat(Math.max(1,Math.floor(lineWidth/Math.max(1,measure(mark)))));
+                const mark='\u2500';
                 const sequence=new Map();
                 for(const el of part.children){
                     const row=parseInt(getComputedStyle(el).gridRowStart)||1;
+                    const lineWidth=Math.min(el.offsetWidth||measure(el.textContent||'',true),available);
+                    const line=mark.repeat(Math.max(1,Math.floor(lineWidth/Math.max(1,measure(mark,true)))));
                     sequence.set(row,el.classList.contains('dc-signature-line')?
                         cell(el,start,next-1,line,{align:'center',bold:false,underline:false,edges:{}}):
                         cell(el,start,next-1,el.innerText.trim(),{align:'center',edges:{}}));

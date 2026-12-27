@@ -73,7 +73,8 @@
             const slot=['prepared','delivered',null][index],info=challan.signatories||{};
             const name=slot?info[slot+'_name']:'';
             if(name)signature.classList.add('dc-signature-assigned');
-            const line=document.createElement('span');line.className='dc-signature-line';line.setAttribute('aria-hidden','true');signature.append(line);
+            const line=document.createElement('span');line.className='dc-signature-line';
+            line.textContent=name||label;line.setAttribute('aria-hidden','true');signature.append(line);
             const caption=document.createElement(slot&&Number(challan.can_assign_signatories)?'button':'span');
             caption.className='dc-signature-caption';caption.textContent=label;
             if(caption.tagName==='BUTTON'){
