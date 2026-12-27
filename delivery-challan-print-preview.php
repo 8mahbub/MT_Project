@@ -83,9 +83,9 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .dc-print-date{display:block}
         .dc-print-signatures .dc-signature:first-child{justify-items:start;text-align:left}
         .dc-print-signatures .dc-signature:last-child{justify-items:end;text-align:right}
-        .dc-signature-caption{grid-row:3;padding-top:4px;font-weight:700}
+        .dc-signature-caption{grid-row:3;padding:4px 0 0;margin:0;font-weight:700;width:max-content;max-width:100%;box-sizing:border-box;letter-spacing:inherit;word-spacing:inherit}
         .dc-signature-assigned .dc-signature-caption{grid-row:1;padding:0}
-        .dc-signature-caption:is(button){border:0;background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
+        .dc-signature-caption:is(button){appearance:none;-webkit-appearance:none;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;font:inherit;font-weight:700;letter-spacing:inherit;word-spacing:inherit;text-transform:none;cursor:pointer;text-decoration:none}
         .dc-signature-name{grid-row:3;font-weight:700}.dc-signature-designation{grid-row:4}.dc-signature-company{grid-row:5}.dc-signature-mobile{grid-row:6}
         .dc-signature-dialog{border:1px solid #cbd5e1;border-radius:10px;padding:18px;min-width:min(340px,90vw);color:#172b4d;background:white}
         .dc-signature-dialog::backdrop{background:#172b4d55}.dc-signature-dialog h2{font-size:16px;margin:0 0 12px}
