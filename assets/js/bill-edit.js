@@ -5,12 +5,45 @@ const quantity=value=>Number(value||0).toLocaleString('en-US',{maximumFractionDi
 const units=value=>Number(value||0).toLocaleString('en-US',{maximumFractionDigits:3});
 function addCell(row,text,className=''){const cell=document.createElement('td');cell.textContent=text??'-';if(className)cell.className=className;row.append(cell);return cell;}
 let billData;
+function editableCell(row,key,value,maxLength=0,multiline=false){
+    const cell=document.createElement('td'),input=document.createElement(multiline?'textarea':'input');
+    if(maxLength)input.maxLength=maxLength;
+    if(multiline)input.rows=2;
+    input.value=value??'';input.dataset.itemField=key;input.setAttribute('aria-label',key.replaceAll('_',' '));
+    cell.append(input);row.append(cell);return input;
+}
+function itemFields(row,item){
+    editableCell(row,'item_name',item.item_name,190);
+    editableCell(row,'item_description',item.item_description,0,true);
+    editableCell(row,'size_text',item.size_text,100);
+}
+function totalUnitsField(row){
+    const cell=document.createElement('td'),input=document.createElement('input');
+    input.type='number';input.min='0.001';input.step='0.001';input.className='correction-units';input.setAttribute('aria-label','Total units');
+    input.addEventListener('input',()=>{
+        const qty=Number($('.correction-quantity',row).value);
+        if(qty>0&&Number.isFinite(Number(input.value)))row.dataset.unitFactor=String(Number(input.value)/qty);
+        calculate();
+    });
+    cell.append(input);row.append(cell);
+}
+function itemUnit(row,item){
+    editableCell(row,'unit',item.unit,40);
+}
+function headerField(parent,label,value,type='text',limit=0){
+    const wrapper=document.createElement('label');wrapper.className='field';
+    const caption=document.createElement('span');caption.textContent=label;
+    const input=document.createElement('input');input.type=type;input.value=value??'';if(limit)input.maxLength=limit;
+    wrapper.append(caption,input);parent.append(wrapper);return input;
+}
 function calculate(){
     let total=0;
     document.querySelectorAll('.bill-correction-row').forEach(row=>{
         const qty=Number($('.correction-quantity',row).value||0),rate=Number($('.correction-rate',row).value||0);
         const factor=Number(row.dataset.unitFactor||0),lineUnits=Math.round(qty*factor*1000)/1000,amount=Math.round(lineUnits*rate*100)/100;
-        $('.correction-units',row).textContent=row.dataset.removed==='1'?'—':units(lineUnits);
+        const unitField=$('.correction-units',row);
+        if(document.activeElement!==unitField)unitField.value=row.dataset.removed==='1'?'':String(lineUnits);
+        unitField.disabled=row.dataset.removed==='1';
         $('.correction-amount',row).textContent=row.dataset.removed==='1'?'—':money(amount);
         if(row.dataset.removed!=='1')total+=amount;
     });
@@ -34,12 +67,12 @@ function addedRow(item,body){
     link.textContent=item.to_number||item.project_name||'Task Order';ref.append(link);
     if(!item.task_order_item_id){const tag=document.createElement('small');tag.textContent='Reference / manual';tag.style.display='block';ref.append(tag);}
     row.append(ref);
-    addCell(row,item.item_name);addCell(row,item.item_description||'-');addCell(row,item.size_text||'-');
+    itemFields(row,item);
     const field=(cls,value,step)=>{const cell=document.createElement('td'),input=document.createElement('input');
         input.type='number';input.min='0';input.step=step;input.className=cls;input.value=value;
         input.addEventListener('input',calculate);cell.append(input);row.append(cell);return input;};
-    field('correction-quantity',item.quantity,'0.01');addCell(row,item.unit);
-    addCell(row,'','correction-units');field('correction-rate',Number(item.unit_rate).toFixed(2),'0.01');
+    field('correction-quantity',item.quantity,'0.01');itemUnit(row,item);
+    totalUnitsField(row);field('correction-rate',Number(item.unit_rate).toFixed(2),'0.01');
     addCell(row,'','correction-amount');
     const action=document.createElement('td'),remove=document.createElement('button');
     remove.type='button';remove.className='text-action danger-action';remove.textContent='Remove';
@@ -136,7 +169,7 @@ function addItemDialog(body){
         additions.forEach(item=>addedRow(item,body));calculate();close();
     };
     dialog.showModal();order.disabled=true;q('[data-add]').disabled=true;empty.textContent='Loading Task Orders...';
-    request('index.php?action=list_bill_edit_orders&bill_id='+encodeURIComponent(billData.id)).then(result=>{
+    request('index.php?action=list_bill_edit_orders&bill_id='+encodeURIComponent(billData.id)+'&client_id='+encodeURIComponent(billData.editClientId||billData.client_id||0)).then(result=>{
         orders=result.orders;order.replaceChildren(new Option('Select Task Order',''));
         orders.forEach(o=>order.add(new Option([o.to_number,o.project_name].filter(Boolean).join(' / '),o.id)));
         const current=billData.items[0]?.task_order_id;
@@ -154,14 +187,36 @@ function render(bill){
     const buttons=document.createElement('div');buttons.className='to-view-actions';const back=document.createElement('a');back.className='button button-secondary button-link';back.href=`bill-view.php?id=${encodeURIComponent(bill.id)}`;back.textContent='Cancel';const save=document.createElement('button');save.id='saveBillCorrection';save.className='button button-primary';save.type='button';save.textContent='Save Correction';buttons.append(back,save);toolbar.append(heading,buttons);card.append(toolbar);
     const notice=document.createElement('div');notice.className='bill-correction-rule';
     const credit=document.createElement('span');credit.textContent=`Amount received: ${money(bill.received_amount)} · Discount: ${money(bill.discount_amount)} · Current bill total: ${money(bill.total_amount)}`;
-    const poField=document.createElement('label');poField.className='field';const poLabel=document.createElement('span');poLabel.textContent='PO Number';const poInput=document.createElement('input');poInput.maxLength=100;poInput.value=bill.po_number||'';poInput.placeholder='Optional';poField.append(poLabel,poInput);card.append(poField);
+    const details=document.createElement('div');details.className='bill-edit-details';
+    const numberInput=headerField(details,'Bill Number',bill.bill_number,'text',40);numberInput.required=true;
+    const subjectInput=headerField(details,'Bill Name / Subject',bill.subject,'text',255);subjectInput.required=true;
+    const poInput=headerField(details,'PO Number',bill.po_number,'text',100);poInput.placeholder='Optional';
+    const dateInput=headerField(details,'Bill Date',String(bill.bill_date||bill.created_at||'').slice(0,10),'date');dateInput.required=true;
+    const clientLabel=document.createElement('label');clientLabel.className='field';
+    const clientCaption=document.createElement('span');clientCaption.textContent='Client / Company';
+    const clientSelect=document.createElement('select');clientSelect.required=true;clientSelect.add(new Option(bill.company_name||bill.customer_name||'Current client',String(bill.client_id||'')));
+    clientLabel.append(clientCaption,clientSelect);details.append(clientLabel);
+    const vatLabel=document.createElement('label');vatLabel.className='field bill-edit-vat';
+    const vatInput=document.createElement('input');vatInput.type='checkbox';vatInput.checked=Number(bill.vat_included)===1;
+    vatLabel.append(vatInput,document.createTextNode('Bill amount includes VAT (15%)'));details.append(vatLabel);
+    card.append(details);
+    billData.editClientId=String(bill.client_id||'');
+    request('index.php?action=list_bill_edit_orders&bill_id='+encodeURIComponent(bill.id)+'&clients=1').then(result=>{
+        const current=clientSelect.value;clientSelect.replaceChildren();
+        result.clients.forEach(c=>clientSelect.add(new Option([c.company_name,c.customer_name].filter(Boolean).join(' / '),c.id)));
+        if(![...clientSelect.options].some(o=>o.value===current))clientSelect.add(new Option(bill.company_name||bill.customer_name||'Current client',current));
+        clientSelect.value=current;
+    }).catch(error=>{clientSelect.title=error.message;});
+    const clientHelp=document.createElement('small');clientHelp.className='muted-copy';clientLabel.append(clientHelp);
+    clientSelect.addEventListener('change',()=>{billData.editClientId=clientSelect.value;
+        clientHelp.textContent=clientSelect.value===String(bill.client_id)?'':'If the company changes, remove the previous company items and add items from the new company.';});
     const rule=document.createElement('strong');rule.id='correctionRule';notice.append(credit,rule);card.append(notice);
     const wrap=document.createElement('div');wrap.className='table-wrap';const table=document.createElement('table');table.className='bill-correction-table';const thead=document.createElement('thead');const head=document.createElement('tr');
     ['#','TO / PROJECT','ITEM','DESCRIPTION','SIZE','BILLED QTY','UNIT','TOTAL UNITS','UNIT RATE','AMOUNT','ACTION'].forEach(title=>{const th=document.createElement('th');th.textContent=title;head.append(th)});thead.append(head);table.append(thead);const body=document.createElement('tbody');
-    bill.items.forEach((item,index)=>{const row=document.createElement('tr');row.className='bill-correction-row';row.dataset.id=item.id;row.dataset.unitFactor=Number(item.task_order_quantity)>0?Number(item.task_order_total_units)/Number(item.task_order_quantity):(Number(item.quantity)>0?Number(item.total_units)/Number(item.quantity):0);
-        addCell(row,index+1);const orderCell=document.createElement('td');const orderLabel=[item.to_number,item.project_name].filter(Boolean).join(' / ')||'-';if(item.task_order_id){const orderLink=document.createElement('a');orderLink.href='task-order-view.php?id='+encodeURIComponent(item.task_order_id);orderLink.textContent=orderLabel;orderCell.append(orderLink)}else orderCell.textContent=orderLabel;row.append(orderCell);addCell(row,item.item_name);addCell(row,item.item_description);addCell(row,item.size_text);
+    bill.items.forEach((item,index)=>{const row=document.createElement('tr');row.className='bill-correction-row';row.dataset.id=item.id;row.dataset.unitFactor=Number(item.quantity)>0?Number(item.total_units)/Number(item.quantity):0;
+        addCell(row,index+1);const orderCell=document.createElement('td');const orderLabel=[item.to_number,item.project_name].filter(Boolean).join(' / ')||'-';if(item.task_order_id){const orderLink=document.createElement('a');orderLink.href='task-order-view.php?id='+encodeURIComponent(item.task_order_id);orderLink.textContent=orderLabel;orderCell.append(orderLink)}else orderCell.textContent=orderLabel;row.append(orderCell);itemFields(row,item);
         const qtyCell=document.createElement('td');const qty=document.createElement('input');qty.className='correction-quantity';qty.type='number';qty.min='0';qty.step='0.01';qty.value=quantity(item.quantity);qty.setAttribute('aria-label',`Billed quantity for ${item.item_name}`);qty.addEventListener('input',calculate);qtyCell.append(qty);row.append(qtyCell);
-        addCell(row,item.unit);addCell(row,'','correction-units');const rateCell=document.createElement('td');const rate=document.createElement('input');rate.className='correction-rate';rate.type='number';rate.min='0';rate.step='0.01';rate.value=Number(item.unit_rate).toFixed(2);rate.setAttribute('aria-label',`Unit rate for ${item.item_name}`);rate.addEventListener('input',calculate);rateCell.append(rate);row.append(rateCell);addCell(row,'','correction-amount');
+        itemUnit(row,item);totalUnitsField(row);const rateCell=document.createElement('td');const rate=document.createElement('input');rate.className='correction-rate';rate.type='number';rate.min='0';rate.step='0.01';rate.value=Number(item.unit_rate).toFixed(2);rate.setAttribute('aria-label',`Unit rate for ${item.item_name}`);rate.addEventListener('input',calculate);rateCell.append(rate);row.append(rateCell);addCell(row,'','correction-amount');
         const actionCell=document.createElement('td');const remove=document.createElement('button');remove.type='button';remove.className='text-action danger-action correction-remove';remove.textContent='Remove';remove.addEventListener('click',()=>{const removed=row.dataset.removed!=='1';row.dataset.removed=removed?'1':'0';remove.textContent=removed?'Restore':'Remove';row.classList.toggle('is-removed',removed);qty.disabled=removed;rate.disabled=removed;calculate()});actionCell.append(remove);row.append(actionCell);body.append(row);
     });
     table.append(body);wrap.append(table);
@@ -170,13 +225,17 @@ function render(bill){
     card.append(add,wrap);
     const totals=document.createElement('div');totals.className='bill-document-total';const label=document.createElement('span');label.textContent='Corrected bill total';const amount=document.createElement('strong');amount.id='correctionTotal';amount.textContent='0.00';totals.append(label,amount);card.append(totals);
     const message=document.createElement('p');message.id='correctionFeedback';message.className='form-message';message.setAttribute('role','status');card.append(message);root.append(card);calculate();
-    save.addEventListener('click',async()=>{message.textContent='';message.className='form-message';const rows=[...document.querySelectorAll('.bill-correction-row')].map(row=>({
+    save.addEventListener('click',async()=>{if(!numberInput.reportValidity()||!subjectInput.reportValidity()||!dateInput.reportValidity()||!clientSelect.reportValidity())return;
+    message.textContent='';message.className='form-message';const rows=[...document.querySelectorAll('.bill-correction-row')].map(row=>({
         ...(row._newItem?{task_order_id:row._newItem.task_order_id,task_order_item_id:row._newItem.task_order_item_id||0,
             item_name:row._newItem.item_name,item_description:row._newItem.item_description,size_text:row._newItem.size_text,
             unit:row._newItem.unit,units_per_quantity:row._newItem.units_per_quantity}:{}),
+        ...Object.fromEntries([...row.querySelectorAll('[data-item-field]')].map(input=>[input.dataset.itemField,input.value.trim()])),
+        units_per_quantity:Number(row.dataset.unitFactor),
         id:Number(row.dataset.id),quantity:$('.correction-quantity',row).value,
         unit_rate:$('.correction-rate',row).value,remove:row.dataset.removed==='1'
-    }));const form=new FormData();form.set('action','save_bill_correction');form.set('bill_id',String(bill.id));form.set('po_number',poInput.value.trim());form.set('items_json',JSON.stringify(rows));save.disabled=true;try{const result=await request('index.php',{method:'POST',body:form});const notice=result.status_code==='Deleted'?'&deleted=1':'&corrected=1';location.href=`bill-view.php?id=${encodeURIComponent(bill.id)}${notice}`}catch(error){message.textContent=error.message;message.classList.add('error');save.disabled=false}});
+    }));const form=new FormData();form.set('action','save_bill_correction');form.set('bill_id',String(bill.id));form.set('po_number',poInput.value.trim());form.set('bill_number',numberInput.value.trim());form.set('subject',subjectInput.value.trim());
+    form.set('bill_date',dateInput.value);form.set('client_id',clientSelect.value);form.set('vat_included',vatInput.checked?'1':'0');form.set('items_json',JSON.stringify(rows));save.disabled=true;try{const result=await request('index.php',{method:'POST',body:form});const notice=result.status_code==='Deleted'?'&deleted=1':'&corrected=1';location.href=`bill-view.php?id=${encodeURIComponent(bill.id)}${notice}`}catch(error){message.textContent=error.message;message.classList.add('error');save.disabled=false}});
 }
 async function load(){try{const data=await request(`index.php?action=get_bill&id=${encodeURIComponent(window.billEditId)}`);render(data.bill)}catch(error){const message=$('#billEditMessage');message.textContent=error.message;message.hidden=false;$('#billEditContent').replaceChildren()}}
 load();

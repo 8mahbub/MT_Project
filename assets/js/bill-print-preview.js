@@ -2,7 +2,7 @@
     'use strict';
     const $=selector=>document.querySelector(selector);
     const pageSizes={a4:[210,297],letter:[215.9,279.4],legal:[215.9,355.6]};
-    const defaults={paper:'a4',orientation:'portrait',margin:'10',scale:100,pageNumbers:true,showVatBreakdown:false,applyVat:null,printLetterhead:true,letterheadSpace:30,showSignatures:true,widths:[5,14,25,10,9,8,10,9,10]};
+    const defaults={paper:'a4',orientation:'portrait',margin:'10',scale:100,pageNumbers:true,showVatBreakdown:false,applyVat:null,printLetterhead:true,letterheadSpace:30,showSignatures:true,showPaymentMethod:true,widths:[5,14,25,10,9,8,10,9,10]};
     let settings={...defaults};
     let challan=null;
     let saveQueue=Promise.resolve();
@@ -38,7 +38,7 @@
         const top=document.createElement('div');top.className='bp-print-header';
         const left=document.createElement('div');left.className='bp-print-left-info';
         const addLeft=(className,value)=>{const line=document.createElement('div');line.className=className;line.textContent=value;left.append(line);};
-        addLeft('bp-bill-date','Date: '+formatDate(challan.created_at));
+        addLeft('bp-bill-date','Date: '+formatDate(challan.bill_date||challan.created_at));
         addLeft('bp-bill-to','To,');
         addLeft('bp-bill-client',challan.company_name||challan.customer_name||'');
         if(challan.company_address)addLeft('bp-bill-address',challan.company_address);
@@ -47,17 +47,17 @@
         const right=document.createElement('div');right.className='bp-print-right-info';
         const refs=[...new Set((challan.items||[]).map(item=>item.to_number).filter(Boolean))];
         const refTable=document.createElement('dl');refTable.className='bp-print-ref-table';
-        for(const [label,value] of [['PO Number',challan.po_number||''],['Reference Number',refs.join(', ')]]){
+        for(const [label,value] of [...(String(challan.po_number||'').trim()?[['PO Number',challan.po_number]]:[]),...(refs.length?[['Reference Number',refs.join(', ')]]:[])]){
             const row=document.createElement('div');row.className='bp-print-ref-row';
             const key=document.createElement('dt'),val=document.createElement('dd');key.textContent=label;val.textContent=value;row.append(key,val);refTable.append(row);
         }
-        right.append(refTable);
-        if((challan.receiving_methods||[]).length){
+        if(refTable.children.length)right.append(refTable);
+        if(settings.showPaymentMethod&&(challan.receiving_methods||[]).length){
             const payments=document.createElement('div');payments.className='bp-print-payment-methods';
             const heading=document.createElement('strong');heading.textContent='Payment method';payments.append(heading);
             for(const method of challan.receiving_methods){
                 const entry=document.createElement('div');entry.className='bp-print-payment-method';
-                const name=document.createElement('div');
+                const name=document.createElement('div');name.className='bp-payment-name';
                 name.textContent=method.method_type==='bank'?(method.bank_name||method.label)+' Account Details':method.label;
                 entry.append(name);
                 if(method.method_type==='bank'){
@@ -74,7 +74,9 @@
                 }
                 payments.append(entry);
             }
-            right.append(payments);
+            const paymentRow=document.createElement('div');paymentRow.className='bp-print-ref-row bp-payment-row';
+            const paymentCell=document.createElement('div');paymentCell.className='bp-payment-cell';paymentCell.append(payments);paymentRow.append(paymentCell);
+            if(refTable.children.length)refTable.append(paymentRow);else {refTable.append(paymentRow);right.append(refTable);}
         }
         top.append(left,right);fragment.append(top);
         return fragment;
@@ -221,12 +223,12 @@
     }
     async function loadSettings(){
         const status=$('[data-status]');
-        try{const saved=await window.MTUiPreferences.get(scope,preferenceKey);if(saved&&typeof saved==='object'){if(['a4','letter','legal'].includes(saved.paper))settings.paper=saved.paper;if(['portrait','landscape'].includes(saved.orientation))settings.orientation=saved.orientation;if(margins(saved.margin))settings.margin=String(saved.margin);if(Number.isFinite(Number(saved.scale)))settings.scale=Math.min(150,Math.max(80,Number(saved.scale)));if(typeof saved.pageNumbers==='boolean')settings.pageNumbers=saved.pageNumbers;if(typeof saved.showVatBreakdown==='boolean')settings.showVatBreakdown=saved.showVatBreakdown;if(typeof saved.applyVat==='boolean')settings.applyVat=saved.applyVat;if(typeof saved.printLetterhead==='boolean')settings.printLetterhead=saved.printLetterhead;if(typeof saved.showSignatures==='boolean')settings.showSignatures=saved.showSignatures;if(Number.isFinite(Number(saved.letterheadSpace)))settings.letterheadSpace=Math.min(100,Math.max(0,Number(saved.letterheadSpace)));if(Array.isArray(saved.widths)&&saved.widths.length===9&&saved.widths.every(n=>Number.isFinite(n)&&n>0)&&Math.abs(saved.widths.reduce((a,b)=>a+b,0)-100)<0.1)settings.widths=saved.widths;}if(status)status.textContent='Print settings save to your account.';}
+        try{const saved=await window.MTUiPreferences.get(scope,preferenceKey);if(saved&&typeof saved==='object'){if(['a4','letter','legal'].includes(saved.paper))settings.paper=saved.paper;if(['portrait','landscape'].includes(saved.orientation))settings.orientation=saved.orientation;if(margins(saved.margin))settings.margin=String(saved.margin);if(Number.isFinite(Number(saved.scale)))settings.scale=Math.min(150,Math.max(80,Number(saved.scale)));if(typeof saved.pageNumbers==='boolean')settings.pageNumbers=saved.pageNumbers;if(typeof saved.showVatBreakdown==='boolean')settings.showVatBreakdown=saved.showVatBreakdown;if(typeof saved.applyVat==='boolean')settings.applyVat=saved.applyVat;if(typeof saved.printLetterhead==='boolean')settings.printLetterhead=saved.printLetterhead;if(typeof saved.showSignatures==='boolean')settings.showSignatures=saved.showSignatures;if(typeof saved.showPaymentMethod==='boolean')settings.showPaymentMethod=saved.showPaymentMethod;if(Number.isFinite(Number(saved.letterheadSpace)))settings.letterheadSpace=Math.min(100,Math.max(0,Number(saved.letterheadSpace)));if(Array.isArray(saved.widths)&&saved.widths.length===9&&saved.widths.every(n=>Number.isFinite(n)&&n>0)&&Math.abs(saved.widths.reduce((a,b)=>a+b,0)-100)<0.1)settings.widths=saved.widths;}if(status)status.textContent='Print settings save to your account.';}
         catch(error){console.warn('Could not load Bill print settings:',error.message);if(status)status.textContent='Using default print settings.';}
         $('[data-letterhead]').checked=settings.printLetterhead;
         $('[data-letterhead-space]').value=settings.letterheadSpace;
         $('[data-letterhead-space]').disabled=settings.printLetterhead;
-        $('[data-signatures]').checked=settings.showSignatures;
+        $('[data-signatures]').checked=settings.showSignatures;$('[data-payment-method]').checked=settings.showPaymentMethod;
         $('[data-paper]').value=settings.paper;$('[data-orientation]').value=settings.orientation;$('[data-margin]').value=settings.margin;$('[data-page-numbers]').checked=settings.pageNumbers;
     }
     function printPages(){
@@ -262,6 +264,7 @@
         settings.letterheadSpace=Number.isFinite(value)?Math.min(100,Math.max(0,value)):30;
         event.target.value=settings.letterheadSpace;render();save();
     });
+    $('[data-payment-method]').addEventListener('change',event=>{settings.showPaymentMethod=event.target.checked;render();save();});
     $('[data-signatures]').addEventListener('change',event=>{settings.showSignatures=event.target.checked;render();save();});
     $('[data-apply-vat]').addEventListener('change',event=>{
         settings.applyVat=event.target.checked;

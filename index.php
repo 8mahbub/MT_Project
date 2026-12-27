@@ -1108,7 +1108,7 @@ if ($action !== '') {
 
         if ($action === 'list_bills') {
             $term = trim((string)($_GET['q'] ?? ''));
-            $stmt = $pdo->prepare("SELECT b.id,b.bill_number,b.reference_number,b.subject,b.total_amount,b.created_at,c.customer_name,co.company_name, " . recordEditFlagSql('b','bills') . ', ' . recordDeleteFlagSql('b') . ",
+            $stmt = $pdo->prepare("SELECT b.id,b.bill_number,b.reference_number,b.subject,b.total_amount,b.bill_date,b.created_at,c.customer_name,co.company_name, " . recordEditFlagSql('b','bills') . ', ' . recordDeleteFlagSql('b') . ",
                     COALESCE(b.company_id,c.company_id) AS company_id,
                     CASE WHEN status.status_code='Deleted' THEN 'Deleted'
                          WHEN COALESCE(status.settled_short,0)=1 OR (b.total_amount>0 AND COALESCE(payments.total_received,0)+COALESCE(discounts.total_discount,0)>=b.total_amount) THEN 'Paid'
@@ -1130,7 +1130,7 @@ if ($action !== '') {
                 LEFT JOIN mt_bill_items bi ON bi.bill_id=b.id
                 LEFT JOIN mt_task_orders task_order ON task_order.id=bi.task_order_id
                 WHERE " . recordOwnerWhere('b') . " AND (b.bill_number LIKE :bill_term OR b.subject LIKE :subject_term OR c.customer_name LIKE :client_term OR COALESCE(co.company_name,'') LIKE :company_term)
-                GROUP BY b.id,b.bill_number,b.reference_number,b.subject,b.total_amount,b.created_at,c.customer_name,co.company_name,b.company_id,c.company_id,
+                GROUP BY b.id,b.bill_number,b.reference_number,b.subject,b.total_amount,b.bill_date,b.created_at,c.customer_name,co.company_name,b.company_id,c.company_id,
                     status.status_code,status.settled_short,status.note,payments.total_received,discounts.total_discount
                 ORDER BY b.created_at DESC,b.id DESC");
             $like = '%' . $term . '%';
@@ -1197,13 +1197,23 @@ if ($action !== '') {
 
         if ($action === 'list_bill_edit_orders') {
             $billId=(int)($_GET['bill_id']??0);
-            if(!$billId||!canEditAppRecord($pdo,'bills',$billId)||!appCan($pdo,'task_orders','view'))
-                jsonResponse(['success'=>false,'message'=>'Bill edit and Task Order view access are required.'],403);
+            if(!$billId||!canEditAppRecord($pdo,'bills',$billId))
+                jsonResponse(['success'=>false,'message'=>'Bill edit access is required.'],403);
+            if(!empty($_GET['clients'])){
+                $q=$pdo->query("SELECT c.id,c.customer_name,co.company_name FROM customers c
+                    INNER JOIN companies co ON co.id=c.company_id WHERE ".recordOwnerWhere('c')." ORDER BY co.company_name,c.customer_name");
+                jsonResponse(['success'=>true,'clients'=>$q->fetchAll()]);
+            }
+            if(!appCan($pdo,'task_orders','view'))
+                jsonResponse(['success'=>false,'message'=>'Task Order view access is required.'],403);
             $q=$pdo->prepare("SELECT id,company_id,client_id FROM mt_bills WHERE id=?");
             $q->execute([$billId]);$bill=$q->fetch();
             if(!$bill)jsonResponse(['success'=>false,'message'=>'Bill not found.'],404);
-            $scope=(int)$bill['company_id']>0?'c.company_id=?':'t.client_id=?';
-            $scopeId=(int)$bill['company_id']>0?(int)$bill['company_id']:(int)$bill['client_id'];
+            $clientId=(int)($_GET['client_id']??$bill['client_id']);
+            $q=$pdo->prepare("SELECT c.company_id FROM customers c WHERE c.id=? AND ".recordOwnerWhere('c'));
+            $q->execute([$clientId]);$scopeId=(int)$q->fetchColumn();
+            if(!$scopeId)jsonResponse(['success'=>false,'message'=>'Select an accessible client.'],422);
+            $scope='c.company_id=?';
             $q=$pdo->prepare("SELECT t.id,t.to_number,t.project_name FROM mt_task_orders t
                 INNER JOIN customers c ON c.id=t.client_id WHERE ".recordOwnerWhere('t')." AND $scope ORDER BY t.id DESC");
             $q->execute([$scopeId]);jsonResponse(['success'=>true,'orders'=>$q->fetchAll()]);
@@ -1218,7 +1228,24 @@ if ($action !== '') {
             $billQuery->execute(['id'=>$billId]);$bill=$billQuery->fetch();
             if(!$bill){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Bill not found.'],404);}
             if(($bill['status_code']??'')==='Deleted'){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'This bill is marked as Deleted and cannot be corrected. Create a new bill instead.'],422);}
-            $lineQuery=$pdo->prepare('SELECT bi.id,bi.task_order_item_id,bi.quantity,bi.total_units,poi.quantity AS task_order_quantity,poi.total_units AS task_order_total_units
+            $number=trim((string)($_POST['bill_number']??''));
+            $subject=trim((string)($_POST['subject']??''));
+            $date=(string)($_POST['bill_date']??'');
+            $dateValue=DateTimeImmutable::createFromFormat('!Y-m-d',$date);
+            $vat=(string)($_POST['vat_included']??'');
+            $clientId=(int)($_POST['client_id']??0);
+            if($number===''||mb_strlen($number)>40||$subject===''||mb_strlen($subject)>255
+                ||!$dateValue||$dateValue->format('Y-m-d')!==$date||!in_array($vat,['0','1'],true)){
+                $pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Enter a valid bill number, subject, date and VAT setting.'],422);
+            }
+            $clientQuery=$pdo->prepare('SELECT c.company_id FROM customers c WHERE c.id=? AND '.recordOwnerWhere('c').' FOR UPDATE');
+            $clientQuery->execute([$clientId]);$companyId=(int)$clientQuery->fetchColumn();
+            if(!$companyId){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Select an accessible client with a company.'],422);}
+            $duplicate=$pdo->prepare('SELECT id FROM mt_bills WHERE company_id=? AND bill_number=? AND id<>? LIMIT 1 FOR UPDATE');
+            $duplicate->execute([$companyId,$number,$billId]);
+            if($duplicate->fetchColumn()){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'This bill number is already used by this company.'],409);}
+            $bill['company_id']=$companyId;$bill['client_id']=$clientId;
+            $lineQuery=$pdo->prepare('SELECT bi.id,bi.task_order_id,bi.task_order_item_id,bi.item_name,bi.item_description,bi.size_text,bi.unit,bi.quantity,bi.total_units,poi.quantity AS task_order_quantity,poi.total_units AS task_order_total_units
                 FROM mt_bill_items bi LEFT JOIN mt_task_order_items poi ON poi.id=bi.task_order_item_id
                 WHERE bi.bill_id=:bill_id FOR UPDATE');
             $lineQuery->execute(['bill_id'=>$billId]);$existing=$lineQuery->fetchAll();
@@ -1226,7 +1253,15 @@ if ($action !== '') {
             $existingById=[];$usedSources=[];
             foreach($existing as $line){$existingById[(int)$line['id']]=$line;
                 if($line['task_order_item_id'])$usedSources[(int)$line['task_order_item_id']]=true;}
-            $seen=[];$newTotal=0.0;$updates=[];$removeIds=[];$inserts=[];$sourceQuantities=[];
+            $seen=[];$newTotal=0.0;$updates=[];$removeIds=[];$inserts=[];$sourceQuantities=[];$remainingOrders=[];
+            $readFields=static function(array $row): ?array {
+                $name=trim((string)($row['item_name']??''));$description=trim((string)($row['item_description']??''));
+                $size=trim((string)($row['size_text']??''));$unit=trim((string)($row['unit']??''));
+                $factor=$row['units_per_quantity']??null;
+                if($name===''||mb_strlen($name)>190||$unit===''||mb_strlen($unit)>40||mb_strlen($size)>100
+                    ||mb_strlen($description)>65535||!is_numeric($factor)||!is_finite((float)$factor)||(float)$factor<=0||(float)$factor>1000000)return null;
+                return ['item_name'=>$name,'item_description'=>$description,'size_text'=>$size,'unit'=>$unit,'factor'=>(float)$factor];
+            };
             foreach($rows as $row){
                 $lineId=(int)($row['id']??0);$line=$existingById[$lineId]??null;
                 if($lineId===0){
@@ -1253,15 +1288,11 @@ if ($action !== '') {
                         if(!$source){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Task Order item not found.'],422);}
                         $name=$source['item_name'];$description=$source['item_description'];$size=$source['size_text'];$unit=$source['unit'];
                         $factor=(float)$source['quantity']>0?(float)$source['total_units']/(float)$source['quantity']:0;
-                    }else{
-                        $name=trim((string)($row['item_name']??''));$description=trim((string)($row['item_description']??''));
-                        $size=trim((string)($row['size_text']??''));$unit=trim((string)($row['unit']??''));
-                        $factor=$row['units_per_quantity']??null;
-                        if($name===''||mb_strlen($name)>190||$unit===''||mb_strlen($unit)>40||mb_strlen($size)>100
-                            ||!is_numeric($factor)||(float)$factor<=0||(float)$factor>1000000){
-                            $pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Enter a valid item name, unit and total units.'],422);
-                        }
                     }
+                    $fields=$readFields($row);
+                    if(!$fields){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Enter a valid item name, unit and total units.'],422);}
+                    ['item_name'=>$name,'item_description'=>$description,'size_text'=>$size,'unit'=>$unit,'factor'=>$factor]=$fields;
+                    $remainingOrders[$orderId]=true;
                     $units=round((float)$factor*$qty,3);$amount=round($units*$rate,2);
                     $inserts[]=['task_order_id'=>$orderId,'task_order_item_id'=>$sourceId?:null,'item_name'=>$name,
                         'item_description'=>$description,'size_text'=>$size,'quantity'=>$qty,'unit'=>$unit,
@@ -1281,15 +1312,24 @@ if ($action !== '') {
                 }
                 $quantity=round((float)$qtyInput,2);$rate=round((float)$rateInput,2);
                 if($quantity<=0){$removeIds[]=$lineId;continue;}
-                $taskOrderQuantity=(float)$line['task_order_quantity'];
-                $unitsPerQuantity=$taskOrderQuantity>0?(float)$line['task_order_total_units']/$taskOrderQuantity:((float)$line['quantity']>0?(float)$line['total_units']/(float)$line['quantity']:0);
+                $fields=$readFields($row);
+                if(!$fields){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Enter a valid item name, unit and total units.'],422);}
+                $unitsPerQuantity=$fields['factor'];unset($fields['factor']);
+                $remainingOrders[(int)$line['task_order_id']]=true;
                 $units=round($unitsPerQuantity*$quantity,3);$amount=round($units*$rate,2);
-                $updates[]=['id'=>$lineId,'quantity'=>$quantity,'total_units'=>$units,'unit_rate'=>$rate,'line_total'=>$amount];
+                $updates[]=$fields+['id'=>$lineId,'quantity'=>$quantity,'total_units'=>$units,'unit_rate'=>$rate,'line_total'=>$amount];
                 $newTotal+=$amount;
                 $sourceId=(int)($line['task_order_item_id']??0);
                 if($sourceId)$sourceQuantities[$sourceId]=($sourceQuantities[$sourceId]??0)+$quantity;
             }
             if(count($seen)!==count($existing)){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Reload the bill before saving corrections.'],409);}
+            foreach(array_keys($remainingOrders) as $orderId){
+                $q=$pdo->prepare('SELECT c.company_id FROM mt_task_orders t INNER JOIN customers c ON c.id=t.client_id WHERE t.id=? FOR UPDATE');
+                $q->execute([$orderId]);
+                if((int)$q->fetchColumn()!==$companyId){
+                    $pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Remove items from the previous company before changing the bill client.'],422);
+                }
+            }
             foreach($sourceQuantities as $sourceId=>$qty){
                 $q=$pdo->prepare('SELECT quantity FROM mt_task_order_items WHERE id=? FOR UPDATE');$q->execute([$sourceId]);$ordered=$q->fetchColumn();
                 $q=$pdo->prepare('SELECT COALESCE(SUM(quantity),0) FROM mt_bill_items WHERE task_order_item_id=? AND bill_id<>?');
@@ -1314,7 +1354,7 @@ if ($action !== '') {
             $isPaid=(bool)$financial['settled_short']||($oldTotal>0&&$credited+0.001>=$oldTotal);
             if($isPaid&&abs($newTotal-$oldTotal)>0.001){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'This bill is fully paid. You may correct its item details, but the bill total must remain unchanged.'],422);}
             if(!$isPaid&&$newTotal+0.001<$credited){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'The corrected bill total cannot be lower than the amount already received and discounted.'],422);}
-            $update=$pdo->prepare('UPDATE mt_bill_items SET quantity=:quantity,total_units=:total_units,unit_rate=:unit_rate,line_total=:line_total WHERE id=:id AND bill_id=:bill_id');
+            $update=$pdo->prepare('UPDATE mt_bill_items SET item_name=:item_name,item_description=:item_description,size_text=:size_text,unit=:unit,quantity=:quantity,total_units=:total_units,unit_rate=:unit_rate,line_total=:line_total WHERE id=:id AND bill_id=:bill_id');
             foreach($updates as $values)$update->execute($values+['bill_id'=>$billId]);
             if($inserts){
                 $q=$pdo->prepare('SELECT COALESCE(MAX(serial_no),0) FROM mt_bill_items WHERE bill_id=?');$q->execute([$billId]);$serial=(int)$q->fetchColumn();
@@ -1328,7 +1368,8 @@ if ($action !== '') {
                 if(mb_strlen($poNumber,'UTF-8')>100){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'PO number must be 100 characters or fewer.'],422);}
                 $pdo->prepare('UPDATE mt_bills SET po_number=? WHERE id=?')->execute([$poNumber!==''?$poNumber:null,$billId]);
             }
-            $pdo->prepare('UPDATE mt_bills SET total_amount=:amount WHERE id=:id')->execute(['amount'=>number_format($newTotal,2,'.',''),'id'=>$billId]);
+            $pdo->prepare('UPDATE mt_bills SET bill_number=?,subject=?,company_id=?,client_id=?,bill_date=?,vat_included=?,total_amount=? WHERE id=?')
+                ->execute([$number,$subject,$companyId,$clientId,$date,(int)$vat,number_format($newTotal,2,'.',''),$billId]);
             if($willDelete){
                 $pdo->prepare("INSERT INTO mt_bill_status_updates (bill_id,status_code,received_amount,settled_short,note) VALUES (:bill_id,'Deleted',0,0,:note)")
                     ->execute(['bill_id'=>$billId,'note'=>'All bill items were removed. Bill retained for records.']);

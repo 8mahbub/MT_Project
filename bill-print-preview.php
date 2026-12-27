@@ -90,7 +90,7 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .bp-signature-caption{grid-area:1/1}
 
         .bp-print-bill-title{margin:4px 0 12px;text-align:center;font-size:calc(18px * var(--bp-print-scale,1));font-weight:700;text-decoration:underline;text-underline-offset:3px;color:#172b4d;overflow-wrap:anywhere}
-        .bp-print-header{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+        .bp-print-header{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px}
         .bp-print-left-info,.bp-print-right-info{min-width:0;overflow-wrap:anywhere}
         .bp-print-left-info{font-size:calc(11px * var(--bp-print-scale,1));line-height:1.4}
         .bp-bill-date{margin-bottom:10px}.bp-bill-to{margin-bottom:3px}.bp-bill-address{white-space:pre-line}
@@ -100,8 +100,8 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .bp-print-ref-row+ .bp-print-ref-row{border-top:1px solid #aeb8c5}
         .bp-print-ref-row dt,.bp-print-ref-row dd{margin:0;padding:4px 5px;font-size:calc(10px * var(--bp-print-scale,1));overflow-wrap:anywhere}
         .bp-print-ref-row dt{border-right:1px solid #aeb8c5;font-weight:700}
-        .bp-print-payment-methods{margin-top:10px;text-align:left;font-size:calc(11px * var(--bp-print-scale,1));overflow-wrap:anywhere}
-        .bp-print-payment-methods>strong{display:block}
+        .bp-print-payment-methods{margin-top:0;text-align:left;font-size:calc(11px * var(--bp-print-scale,1));overflow-wrap:anywhere}
+        .bp-print-payment-method>div:not(.bp-payment-name){display:inline}.bp-print-payment-method>div:not(.bp-payment-name):not(:last-child)::after{content:"; "}.bp-payment-name{font-weight:600}.bp-payment-row{display:block}.bp-payment-cell{padding:5px 6px}.bp-print-payment-methods>strong{display:block}.bp-print-payment-method{overflow-wrap:anywhere}
         .bp-print-payment-method{margin-top:5px;line-height:1.35}
         .bp-print-payment-instructions{white-space:pre-line}
     </style>
@@ -122,6 +122,7 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
                 <label class="bp-preview-page-toggle"><input type="checkbox" data-letterhead checked> Print letterhead</label>
                 <label>Letterhead space (mm)<input type="number" min="0" max="100" step="1" data-letterhead-space value="30" style="width:76px;height:34px"></label>
                 <label class="bp-preview-page-toggle"><input type="checkbox" data-signatures checked> Signatures</label>
+                <label class="bp-preview-page-toggle"><input type="checkbox" data-payment-method checked> Payment method</label>
                 <label class="bp-vat-toggle" hidden><input type="checkbox" data-apply-vat> Include VAT (15%)</label>
                 <label class="bp-vat-toggle" hidden><input type="checkbox" data-vat-breakdown> VAT breakdown</label>
                 <div class="bp-preview-scale"><span>Text size</span><button type="button" data-down aria-label="Decrease text size">−</button><strong data-scale>100%</strong><button type="button" data-up aria-label="Increase text size">+</button></div>
@@ -139,6 +140,6 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.billPreviewId=<?= $billId ?>;window.billCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.billCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/bill-print-preview.js?v=12-bill-header" defer></script>
+    <script src="assets/js/bill-print-preview.js?v=14-bill-header" defer></script>
 </body>
 </html>

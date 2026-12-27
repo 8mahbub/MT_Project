@@ -824,10 +824,12 @@ function ensureBillNumberSchema(PDO $pdo): void
 }
 
 
+
 function ensureSchema(PDO $pdo): void
 {
     ensureCoreSchema($pdo);
     ensureBillPoNumberSchema($pdo);
+    ensureBillDateSchema($pdo);
     $marker = $pdo->prepare('SELECT 1 FROM mt_schema_migrations WHERE migration_key=?');
     $marker->execute(['company_receiving_methods_v1']);
     if ($marker->fetchColumn()) return;
@@ -856,6 +858,7 @@ function ensureSchema(PDO $pdo): void
     $pdo->prepare('INSERT IGNORE INTO mt_schema_migrations (migration_key) VALUES (?)')->execute(['company_receiving_methods_v1']);
 }
 
+
 function ensureBillPoNumberSchema(PDO $pdo): void
 {
     $marker=$pdo->prepare('SELECT 1 FROM mt_schema_migrations WHERE migration_key=?');
@@ -870,4 +873,20 @@ function ensureBillPoNumberSchema(PDO $pdo): void
         if(!(int)$column)$pdo->exec('ALTER TABLE mt_bills ADD COLUMN po_number VARCHAR(100) NULL AFTER bill_number');
         $pdo->prepare('INSERT IGNORE INTO mt_schema_migrations (migration_key) VALUES (?)')->execute(['bill_po_number_v1']);
     } finally { $pdo->query("SELECT RELEASE_LOCK('mt_bill_po_number_v1')"); }
+}
+
+function ensureBillDateSchema(PDO $pdo): void
+{
+    $marker=$pdo->prepare('SELECT 1 FROM mt_schema_migrations WHERE migration_key=?');
+    $marker->execute(['bill_date_v1']);
+    if($marker->fetchColumn())return;
+    $lock=$pdo->query("SELECT GET_LOCK('mt_bill_date_v1',30)")->fetchColumn();
+    if((int)$lock!==1)throw new RuntimeException('Could not acquire bill date migration lock.');
+    try {
+        $marker->execute(['bill_date_v1']);
+        if($marker->fetchColumn())return;
+        $column=$pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='mt_bills' AND COLUMN_NAME='bill_date'")->fetchColumn();
+        if(!(int)$column)$pdo->exec('ALTER TABLE mt_bills ADD COLUMN bill_date DATE NULL AFTER po_number');
+        $pdo->prepare('INSERT IGNORE INTO mt_schema_migrations (migration_key) VALUES (?)')->execute(['bill_date_v1']);
+    } finally { $pdo->query("SELECT RELEASE_LOCK('mt_bill_date_v1')"); }
 }

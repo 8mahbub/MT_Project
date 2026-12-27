@@ -54,7 +54,7 @@ function renderBills() {
             const billLink = document.createElement('a'); billLink.href = `bill-view.php?id=${encodeURIComponent(bill.id)}`; billLink.textContent = bill.bill_number || `Bill ${bill.id}`; billNumberCell.append(billLink);
         } else billNumberCell.textContent = bill.bill_number || `Bill ${bill.id}`;
         addCell(tr, bill.subject || '-');
-        addCell(tr, displayDate(bill.created_at));
+        addCell(tr, displayDate(bill.bill_date||bill.created_at));
         addCell(tr, bill.company_name || '-');
         const statusCell = addCell(tr, '', 'bill-status-cell');
         const badge = document.createElement('span'); badge.className = `bill-status-badge ${String(bill.status_code || 'Unpaid').toLowerCase().replace(/\s+/g, '-')}`; badge.textContent = bill.status_code || 'Unpaid'; statusCell.append(badge);

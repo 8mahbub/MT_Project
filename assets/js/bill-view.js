@@ -59,7 +59,7 @@ async function loadBill() {
         contact.textContent = [profile.address, profile.phone, profile.email].filter(Boolean).join('  |  ');
         brand.append(logo, brandText, contact); card.append(brand);
         const details = document.createElement('div'); details.className = 'bill-document-details';
-        const billInfo = document.createElement('div'); billInfo.innerHTML = '<h1></h1><strong class="bill-subject"></strong><p></p><small class="bill-reference-number"></small>'; $('h1', billInfo).textContent = bill.bill_number; $('.bill-subject', billInfo).textContent = bill.subject || ''; $('p', billInfo).textContent = `Date: ${dateLabel(bill.created_at)}`; $('.bill-reference-number', billInfo).textContent = `Ref: ${bill.reference_number || 'N/A'}`;
+        const billInfo = document.createElement('div'); billInfo.innerHTML = '<h1></h1><strong class="bill-subject"></strong><p></p><small class="bill-reference-number"></small>'; $('h1', billInfo).textContent = bill.bill_number; $('.bill-subject', billInfo).textContent = bill.subject || ''; $('p', billInfo).textContent = `Date: ${dateLabel(bill.bill_date||bill.created_at)}`; $('.bill-reference-number', billInfo).textContent = `Ref: ${bill.reference_number || 'N/A'}`;
         const clientInfo = document.createElement('div'); clientInfo.innerHTML = '<span>Bill to</span><strong></strong><small></small>'; $('strong', clientInfo).textContent = bill.company_name || bill.customer_name; $('small', clientInfo).textContent = bill.company_name && bill.customer_name ? bill.customer_name : '';
         details.append(billInfo, clientInfo); card.append(details);
 
