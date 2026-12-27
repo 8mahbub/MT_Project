@@ -112,7 +112,7 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .bp-signature-caption{grid-row:3;padding-top:4px}
         .bp-signature-assigned .bp-signature-caption{grid-row:1;padding-top:0}
         .bp-signature-name{grid-row:3;font-weight:600}.bp-signature-designation{grid-row:4}.bp-signature-mobile{grid-row:5}
-        .bp-signature-caption-button{border:0;background:none;color:inherit;font:inherit;padding:4px 0 0;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+        .bp-signature-caption-button{border:0;background:none;color:inherit;font:inherit;padding:4px 0 0;cursor:pointer;text-decoration:none}
         .bp-signature-assigned .bp-signature-caption-button{padding:0}
         .bp-signature-dialog{border:1px solid #cbd5e1;border-radius:10px;padding:18px;min-width:min(340px,90vw);color:#172b4d;background:white}
         .bp-signature-dialog::backdrop{background:#172b4d55}
