@@ -51,7 +51,7 @@ $taskOrderId = max(0, (int)($_GET['task_order_id'] ?? 0));
     <?php if (!$databaseError && $taskOrderId > 0): ?>
         <script>window.taskOrderViewId=<?= $taskOrderId ?>;</script>
         <script>window.appPermissions=<?= json_encode(array_combine(array_keys(appModules()), array_map(fn($module)=>currentModulePermissions($pdo,$module),array_keys(appModules()))), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;window.appModule='task_orders';window.canApp=(module,capability)=>{const p=window.appPermissions?.[module];return Boolean(p?.view&&(capability==='view'||p?.[capability]))};</script>
-        <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script><script src="assets/js/task-order-view.js?v=20261215-task-order-margin-picker-3" defer></script>
+        <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script><script src="assets/js/task-order-view.js?v=20261227-task-order-preview-total" defer></script>
     <?php endif; ?>
 </body>
 </html>
