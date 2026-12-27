@@ -161,7 +161,8 @@
                 }
                 if(block.matches('.to-requisition-summary')){
                     for(const group of block.children){
-                        const title=group.querySelector('.to-requisition-number');if(title)full(title,{bold:true});
+                        const title=group.querySelector('.to-requisition-number');
+                        if(title)compact(title,title.textContent.trim(),{bold:true,underline:true,edges:{}});
                         const lines=[...group.querySelectorAll('.to-requisition-lines > *')];
                         for(let j=0;j<lines.length;j+=3){
                             compact(lines[j],lines.slice(j,j+3).map(x=>x.innerText.trim()).join(' '));
