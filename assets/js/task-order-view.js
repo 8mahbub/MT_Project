@@ -161,9 +161,26 @@ function renderTaskOrderPreview(dialog){
     const doc=source.cloneNode(true);doc.classList.add('to-preview-document');if(taskOrderPreview.mode==='only')doc.classList.add('to-preview-only-mode');doc.querySelectorAll('.to-view-actions,.screen-only').forEach(node=>node.remove());
     if(taskOrderPreview.mode==='only')doc.querySelectorAll('.to-view-assignments,.to-references-section').forEach(node=>node.remove());
     collapsePreviewCells(doc);
-    doc.querySelectorAll('.to-view-items thead th:nth-child(6),.to-view-items tbody td:nth-child(6),.to-view-items thead th:nth-child(7),.to-view-items tbody td:nth-child(7),.to-view-items tfoot td:nth-child(3),.to-view-items tfoot td:nth-child(4)').forEach(cell=>cell.style.display='none');
+    doc.querySelectorAll('.to-view-items thead th:nth-child(6),.to-view-items tbody td:nth-child(6),.to-view-items thead th:nth-child(7),.to-view-items tbody td:nth-child(7)').forEach(cell=>cell.style.display='none');
     if(taskOrderPreview.mode==='only'){
-        doc.querySelectorAll('.to-view-items thead th:nth-child(10),.to-view-items tbody td:nth-child(10),.to-view-items thead th:nth-child(11),.to-view-items tbody td:nth-child(11),.to-view-items tfoot td:nth-child(6),.to-view-items tfoot td:nth-child(7)').forEach(cell=>cell.style.display='none');
+        doc.querySelectorAll('.to-view-items thead th:nth-child(10),.to-view-items tbody td:nth-child(10),.to-view-items thead th:nth-child(11),.to-view-items tbody td:nth-child(11)').forEach(cell=>cell.style.display='none');
+    }
+    // Rebuild the footer from logical columns so hidden columns cannot shift totals.
+    const sourceFooter=doc.querySelector('.to-view-items .to-view-table tfoot');
+    if(sourceFooter){
+        for(const row of sourceFooter.rows){
+            const byColumn=new Map();let column=0;
+            for(const cell of row.cells){for(let n=0;n<cell.colSpan;n++)byColumn.set(column+n,cell);column+=cell.colSpan;}
+            const label=byColumn.get(0)?.cloneNode(true);if(!label)continue;
+            label.colSpan=4;const cells=[label];
+            for(const index of previewVisibleColumns(taskOrderPreview.mode).filter(index=>index>=4)){
+                const cell=byColumn.get(index)?.cloneNode(true)||document.createElement('td');
+                cell.colSpan=1;cell.style.display='';cell.style.textAlign=index===10?'right':'center';
+                if(index===10)cell.style.whiteSpace='nowrap';
+                cells.push(cell);
+            }
+            row.replaceChildren(...cells);
+        }
     }
     const pages=[];let current=createPreviewPage();pages.push(current);
 function createPreviewPage(){const page=document.createElement('article');page.className='to-print-preview-page';page.style.width=`${paperWidth}mm`;page.style.height=`${paperHeight}mm`;page.style.padding=margins.css;const content=document.createElement('div');content.className='to-print-preview-page-content';content.style.setProperty('--to-print-text-scale',taskOrderPreview.textScale/100);content.style.height=`${paperHeight-margins.values[0]-margins.values[2]}mm`;page.append(content);stage.append(page);return{page,content};}
