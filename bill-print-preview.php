@@ -89,6 +89,7 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .bp-signature-size{grid-area:1/1;visibility:hidden}
         .bp-signature-caption{grid-area:1/1}
 
+        .bp-preview-page-content .bp-print-bill-title{font-size:calc(26px * var(--bp-print-scale,1))!important}
         .bp-print-bill-title{margin:4px 0 12px;text-align:center;font-size:calc(18px * var(--bp-print-scale,1));font-weight:700;text-decoration:underline;text-underline-offset:3px;color:#172b4d;overflow-wrap:anywhere}
         .bp-print-header{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px}
         .bp-print-left-info,.bp-print-right-info{min-width:0;overflow-wrap:anywhere}
@@ -101,9 +102,24 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .bp-print-ref-row dt,.bp-print-ref-row dd{margin:0;padding:4px 5px;font-size:calc(10px * var(--bp-print-scale,1));overflow-wrap:anywhere}
         .bp-print-ref-row dt{border-right:1px solid #aeb8c5;font-weight:700}
         .bp-print-payment-methods{margin-top:0;text-align:left;font-size:calc(11px * var(--bp-print-scale,1));overflow-wrap:anywhere}
-        .bp-print-payment-method>div:not(.bp-payment-name){display:inline}.bp-print-payment-method>div:not(.bp-payment-name):not(:last-child)::after{content:"; "}.bp-payment-name{font-weight:600}.bp-payment-row{display:block}.bp-payment-cell{padding:5px 6px}.bp-print-payment-methods>strong{display:block}.bp-print-payment-method{overflow-wrap:anywhere}
+        .bp-print-payment-method>div:not(.bp-payment-name){display:inline}.bp-print-payment-method>div:not(.bp-payment-name):not(:last-child)::after{content:"; "}.bp-payment-name{font-weight:600}.bp-payment-row{display:block;margin-top:5px;border:1px solid #737d8b!important}.bp-payment-cell{padding:5px 6px}.bp-print-payment-methods>strong{display:block}.bp-print-payment-method{overflow-wrap:anywhere}
         .bp-print-payment-method{margin-top:5px;line-height:1.35}
         .bp-print-payment-instructions{white-space:pre-line}
+        .bp-bill-signatures{align-items:start}
+        .bp-bill-signature{display:grid;grid-template-rows:18px 26px auto auto auto;justify-items:center;text-align:center;overflow-wrap:anywhere}
+        .bp-signature-0{justify-items:start}.bp-signature-1{justify-items:center}.bp-signature-2{justify-items:end}
+        .bp-signature-signline{grid-row:2;width:min(100%,42mm);align-self:end;border-top:1px solid #475467}
+        .bp-signature-caption{grid-row:3;padding-top:4px}
+        .bp-signature-assigned .bp-signature-caption{grid-row:1;padding-top:0}
+        .bp-signature-name{grid-row:3;font-weight:600}.bp-signature-designation{grid-row:4}.bp-signature-mobile{grid-row:5}
+        .bp-signature-caption-button{border:0;background:none;color:inherit;font:inherit;padding:4px 0 0;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+        .bp-signature-assigned .bp-signature-caption-button{padding:0}
+        .bp-signature-dialog{border:1px solid #cbd5e1;border-radius:10px;padding:18px;min-width:min(340px,90vw);color:#172b4d;background:white}
+        .bp-signature-dialog::backdrop{background:#172b4d55}
+        .bp-signature-dialog h2{font-size:16px;margin:0 0 12px}.bp-signature-dialog select{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:5px}
+        .bp-signature-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+        .bp-signature-error{color:#a32626;font-size:12px}
+        @media print{.bp-signature-caption-button{padding:0!important;text-decoration:none!important}}
     </style>
 </head>
 <body class="bill-preview-source">
@@ -140,6 +156,6 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.billPreviewId=<?= $billId ?>;window.billCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.billCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/bill-print-preview.js?v=14-bill-header" defer></script>
+    <script src="assets/js/bill-print-preview.js?v=15-signatories" defer></script>
 </body>
 </html>

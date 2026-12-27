@@ -47,7 +47,7 @@
         const right=document.createElement('div');right.className='bp-print-right-info';
         const refs=[...new Set((challan.items||[]).map(item=>item.to_number).filter(Boolean))];
         const refTable=document.createElement('dl');refTable.className='bp-print-ref-table';
-        for(const [label,value] of [...(String(challan.po_number||'').trim()?[['PO Number',challan.po_number]]:[]),...(refs.length?[['Reference Number',refs.join(', ')]]:[])]){
+        for(const [label,value] of [...(String(challan.po_number||'').trim()?[['PO Number',challan.po_number]]:[]),...(refs.length?[['Ref. No:',refs.join(', ')]]:[])]){
             const row=document.createElement('div');row.className='bp-print-ref-row';
             const key=document.createElement('dt'),val=document.createElement('dd');key.textContent=label;val.textContent=value;row.append(key,val);refTable.append(row);
         }
@@ -76,7 +76,7 @@
             }
             const paymentRow=document.createElement('div');paymentRow.className='bp-print-ref-row bp-payment-row';
             const paymentCell=document.createElement('div');paymentCell.className='bp-payment-cell';paymentCell.append(payments);paymentRow.append(paymentCell);
-            if(refTable.children.length)refTable.append(paymentRow);else {refTable.append(paymentRow);right.append(refTable);}
+            right.append(paymentRow);
         }
         top.append(left,right);fragment.append(top);
         return fragment;
@@ -176,14 +176,60 @@
             const labels=['Prepared by','Checked by','Received by'];
             labels.forEach((label,index)=>{
                 const signature=document.createElement('div');signature.className='bp-bill-signature bp-signature-'+index;
-                const line=document.createElement('div');line.className='bp-bill-signature-line';
-                labels.forEach(text=>{const size=document.createElement('span');size.className='bp-signature-size';size.textContent=text;size.setAttribute('aria-hidden','true');line.append(size);});
-                const caption=document.createElement('span');caption.className='bp-signature-caption';caption.textContent=label;
-                line.append(caption);signature.append(line);signatures.append(signature);
+                const slot=index===0?'prepared':index===1?'checked':null;
+                const info=slot?challan.signatories||{}:{};
+                const name=slot?info[slot+'_name']:'';
+                if(name)signature.classList.add('bp-signature-assigned');
+                const line=document.createElement('span');line.className='bp-signature-signline';line.setAttribute('aria-hidden','true');signature.append(line);
+                const caption=document.createElement(slot&&Number(challan.can_edit_record)?'button':'span');
+                caption.className='bp-signature-caption';caption.textContent=label;
+                if(caption.tagName==='BUTTON'){
+                    caption.type='button';caption.classList.add('bp-signature-caption-button');
+                    caption.addEventListener('click',()=>chooseSignatory(slot,label));
+                }
+                signature.append(caption);
+                if(name){
+                    const person=document.createElement('span');person.className='bp-signature-name';person.textContent=name;signature.append(person);
+                    if(info[slot+'_designation']){const designation=document.createElement('span');designation.className='bp-signature-designation';designation.textContent=info[slot+'_designation'];signature.append(designation);}
+                    if(slot==='prepared'&&info.prepared_mobile){const mobile=document.createElement('span');mobile.className='bp-signature-mobile';mobile.textContent=info.prepared_mobile;signature.append(mobile);}
+                }
+                signatures.append(signature);
             });
             box.append(signatures);
         }
         return box;
+    }
+    async function chooseSignatory(slot,label){
+        const dialog=document.createElement('dialog');dialog.className='bp-signature-dialog';
+        const title=document.createElement('h2');title.textContent=label;
+        const select=document.createElement('select');select.setAttribute('aria-label','Employee');select.add(new Option('No name',''));
+        const error=document.createElement('p');error.className='bp-signature-error';error.setAttribute('role','status');error.textContent='Loading employees...';
+        const actions=document.createElement('div');actions.className='bp-signature-dialog-actions';
+        const cancel=document.createElement('button');cancel.type='button';cancel.className='button button-secondary';cancel.textContent='Cancel';
+        const saveButton=document.createElement('button');saveButton.type='button';saveButton.className='button button-primary';saveButton.textContent='Save';saveButton.disabled=true;
+        actions.append(cancel,saveButton);dialog.append(title,select,error,actions);document.body.append(dialog);
+        cancel.onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+        try{
+            const response=await fetch('index.php?action=list_bill_signatories&bill_id='+encodeURIComponent(window.billPreviewId),{credentials:'same-origin'});
+            const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Could not load employees.');
+            data.employees.forEach(employee=>select.add(new Option([employee.employee_name,employee.designation].filter(Boolean).join(' / '),employee.id)));
+            select.value=String(challan.signatories?.[slot+'_employee_id']||'');error.textContent='';saveButton.disabled=false;
+            saveButton.onclick=async()=>{
+                saveButton.disabled=true;cancel.disabled=true;error.textContent='Saving...';
+                try{
+                    const body=new URLSearchParams({action:'save_bill_signatories',bill_id:String(window.billPreviewId),slot,employee_id:select.value||'0'});
+                    const saved=await fetch('index.php',{method:'POST',credentials:'same-origin',body});const result=await saved.json();
+                    if(!saved.ok||!result.success)throw new Error(result.message||'Could not save signature.');
+                    const employee=data.employees.find(e=>String(e.id)===select.value);
+                    challan.signatories=challan.signatories||{};
+                    challan.signatories[slot+'_employee_id']=employee?.id||null;
+                    challan.signatories[slot+'_name']=employee?.employee_name||'';
+                    challan.signatories[slot+'_designation']=employee?.designation||'';
+                    if(slot==='prepared')challan.signatories.prepared_mobile=employee?.mobile||'';
+                    dialog.close();render();
+                }catch(e){error.textContent=e.message;saveButton.disabled=false;cancel.disabled=false;}
+            };
+        }catch(e){error.textContent=e.message;}
     }
     function render(){
         const stage=$('[data-pages]');if(!stage||!challan)return;
@@ -237,7 +283,7 @@
         const frame=document.createElement('iframe');frame.id='billSnapshotFrame';frame.title='Bill print output';frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;z-index:-1';document.body.append(frame);
         const target=frame.contentDocument;const [width,height]=pageDimensions();target.open();target.write(`<!doctype html><html><head><meta charset="utf-8"><base href="${window.location.href}"><link rel="stylesheet" href="assets/css/app.css?v=20261215-delivery-preview-4"></head><body class="bill-preview-source"></body></html>`);target.close();
         const style=target.createElement('style');style.textContent=`${[...document.querySelectorAll('style')].map(node=>node.textContent).join('\n')}\n@page{size:${width}mm ${height}mm;margin:0}@media print{html,body{height:auto!important;min-height:0!important;margin:0!important;overflow:visible!important;background:#fff!important}.bp-preview-pages{display:block!important}.bp-preview-page{transform:none!important;margin:0!important;box-shadow:none!important;break-after:page!important;page-break-after:always!important}.bp-preview-page:last-child{break-after:auto!important;page-break-after:auto!important}}`;
-        target.head.append(style);const copy=pages.cloneNode(true);copy.querySelectorAll('.doc-column-handle').forEach(h=>h.remove());target.body.append(copy);
+        target.head.append(style);const copy=pages.cloneNode(true);copy.querySelectorAll('.doc-column-handle').forEach(h=>h.remove());copy.querySelectorAll('.bp-signature-caption-button').forEach(button=>{const label=target.createElement('span');label.className='bp-signature-caption';label.textContent=button.textContent;button.replaceWith(label);});target.body.append(copy);
         const invoke=()=>{const win=frame.contentWindow;if(!win)return;win.addEventListener('afterprint',()=>setTimeout(()=>frame.remove(),200),{once:true});win.focus();win.print();};
         const sheet=target.querySelector('link[rel=stylesheet]');sheet.addEventListener('load',invoke,{once:true});sheet.addEventListener('error',invoke,{once:true});if(sheet.sheet)invoke();
     }

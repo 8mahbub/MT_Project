@@ -830,6 +830,7 @@ function ensureSchema(PDO $pdo): void
     ensureCoreSchema($pdo);
     ensureBillPoNumberSchema($pdo);
     ensureBillDateSchema($pdo);
+    ensureBillSignatorySchema($pdo);
     $marker = $pdo->prepare('SELECT 1 FROM mt_schema_migrations WHERE migration_key=?');
     $marker->execute(['company_receiving_methods_v1']);
     if ($marker->fetchColumn()) return;
@@ -889,4 +890,26 @@ function ensureBillDateSchema(PDO $pdo): void
         if(!(int)$column)$pdo->exec('ALTER TABLE mt_bills ADD COLUMN bill_date DATE NULL AFTER po_number');
         $pdo->prepare('INSERT IGNORE INTO mt_schema_migrations (migration_key) VALUES (?)')->execute(['bill_date_v1']);
     } finally { $pdo->query("SELECT RELEASE_LOCK('mt_bill_date_v1')"); }
+}
+
+function ensureBillSignatorySchema(PDO $pdo): void
+{
+    $marker=$pdo->prepare('SELECT 1 FROM mt_schema_migrations WHERE migration_key=?');
+    $marker->execute(['bill_signatories_v1']);
+    if($marker->fetchColumn())return;
+    if((int)$pdo->query("SELECT GET_LOCK('mt_bill_signatories_v1',30)")->fetchColumn()!==1)throw new RuntimeException('Could not acquire bill signatory migration lock.');
+    try {
+        $marker->execute(['bill_signatories_v1']);if($marker->fetchColumn())return;
+        $column=$pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='employees' AND COLUMN_NAME='designation'")->fetchColumn();
+        if(!(int)$column)$pdo->exec('ALTER TABLE employees ADD COLUMN designation VARCHAR(120) NULL AFTER employee_name');
+        $pdo->exec("CREATE TABLE IF NOT EXISTS mt_bill_signatories (
+            bill_id INT UNSIGNED NOT NULL PRIMARY KEY,
+            prepared_employee_id INT UNSIGNED NULL,
+            checked_employee_id INT UNSIGNED NULL,
+            CONSTRAINT fk_bill_signatory_bill FOREIGN KEY (bill_id) REFERENCES mt_bills(id) ON DELETE CASCADE ON UPDATE CASCADE,
+            CONSTRAINT fk_bill_signatory_prepared FOREIGN KEY (prepared_employee_id) REFERENCES employees(id) ON DELETE SET NULL ON UPDATE CASCADE,
+            CONSTRAINT fk_bill_signatory_checked FOREIGN KEY (checked_employee_id) REFERENCES employees(id) ON DELETE SET NULL ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $pdo->prepare('INSERT IGNORE INTO mt_schema_migrations (migration_key) VALUES (?)')->execute(['bill_signatories_v1']);
+    } finally { $pdo->query("SELECT RELEASE_LOCK('mt_bill_signatories_v1')"); }
 }

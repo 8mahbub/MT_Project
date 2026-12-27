@@ -641,7 +641,7 @@ if ($action !== '') {
         if ($action === 'list_employees') {
             $term = trim((string)($_GET['q'] ?? ''));
             $runningTaskCount="(SELECT COUNT(*) FROM mt_employee_assignments wa WHERE wa.employee_id=e.id AND wa.status IN ('Pending','In Progress','On Hold') AND ".recordOwnerWhere('wa').") AS running_task_count";
-            $stmt = $pdo->prepare('SELECT e.id, e.employee_name, e.address, e.mobile, e.department_id, d.department_name, d.key_activities, d.description AS department_description, ' . $runningTaskCount . ', ' . recordEditFlagSql('e','employees') . ', ' . recordDeleteFlagSql('e') . '
+            $stmt = $pdo->prepare('SELECT e.id, e.employee_name, e.designation, e.address, e.mobile, e.department_id, d.department_name, d.key_activities, d.description AS department_description, ' . $runningTaskCount . ', ' . recordEditFlagSql('e','employees') . ', ' . recordDeleteFlagSql('e') . '
                 FROM employees e INNER JOIN departments d ON d.id=e.department_id
                 WHERE ' . recordOwnerWhere('e') . ' AND (e.employee_name LIKE :name_term OR e.address LIKE :address_term OR e.mobile LIKE :mobile_term OR d.department_name LIKE :department_term)
                 ORDER BY e.employee_name');
@@ -651,7 +651,7 @@ if ($action !== '') {
         }
 
         if ($action === 'get_employee') {
-            $stmt = $pdo->prepare('SELECT e.id, e.employee_name, e.address, e.mobile, e.department_id, d.department_name, d.key_activities, d.description AS department_description, ' . recordEditFlagSql('e','employees') . ', ' . recordDeleteFlagSql('e') . '
+            $stmt = $pdo->prepare('SELECT e.id, e.employee_name, e.designation, e.address, e.mobile, e.department_id, d.department_name, d.key_activities, d.description AS department_description, ' . recordEditFlagSql('e','employees') . ', ' . recordDeleteFlagSql('e') . '
                 FROM employees e INNER JOIN departments d ON d.id=e.department_id WHERE e.id=:id AND ' . recordOwnerWhere('e') . ' LIMIT 1');
             $stmt->execute(['id' => (int)($_GET['id'] ?? 0)]);
             $employee = $stmt->fetch();
@@ -661,6 +661,8 @@ if ($action !== '') {
 
         if ($action === 'save_employee' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $name = trim((string)($_POST['employee_name'] ?? ''));
+            $designation = trim((string)($_POST['designation'] ?? ''));
+            if(mb_strlen($designation)>120)jsonResponse(['success'=>false,'message'=>'Designation must be 120 characters or fewer.'],422);
             $departmentId = (int)($_POST['department_id'] ?? 0);
             if ($name === '') jsonResponse(['success' => false, 'message' => 'Employee name is required.'], 422);
             if ($departmentId < 1) jsonResponse(['success' => false, 'message' => 'Search for a saved department or add a new department.'], 422);
@@ -669,6 +671,7 @@ if ($action !== '') {
             if (!$stmt->fetchColumn()) jsonResponse(['success' => false, 'message' => 'Selected department was not found. Please select it again.'], 422);
             $values = [
                 'employee_name' => $name,
+                'designation' => $designation!==''?$designation:null,
                 'address' => trim((string)($_POST['address'] ?? '')) ?: null,
                 'mobile' => trim((string)($_POST['mobile'] ?? '')) ?: null,
                 'department_id' => $departmentId,
@@ -677,10 +680,10 @@ if ($action !== '') {
             if ($id > 0) {
                 if (!canEditAppRecord($pdo, 'employees', $id)) jsonResponse(['success'=>false,'message'=>'You do not have edit access to this employee.'],403);
                 $values['id'] = $id;
-                $stmt = $pdo->prepare('UPDATE employees SET employee_name=:employee_name, address=:address, mobile=:mobile, department_id=:department_id WHERE id=:id AND ' . recordEditWhere('employees'));
+                $stmt = $pdo->prepare('UPDATE employees SET employee_name=:employee_name, designation=:designation, address=:address, mobile=:mobile, department_id=:department_id WHERE id=:id AND ' . recordEditWhere('employees'));
                 $stmt->execute($values);
             } else {
-                $stmt = $pdo->prepare('INSERT INTO employees (employee_name,address,mobile,department_id,created_by) VALUES (:employee_name,:address,:mobile,:department_id,:created_by)');
+                $stmt = $pdo->prepare('INSERT INTO employees (employee_name,designation,address,mobile,department_id,created_by) VALUES (:employee_name,:designation,:address,:mobile,:department_id,:created_by)');
                 $values['created_by'] = currentOwnerId();
                 $stmt->execute($values);
             }
@@ -1170,6 +1173,12 @@ if ($action !== '') {
                 WHERE bi.bill_id=:id ORDER BY bi.serial_no, bi.id");
             $stmt->execute(['id' => $bill['id']]);
             $bill['items'] = $stmt->fetchAll();
+            $signatures=$pdo->prepare('SELECT s.prepared_employee_id,s.checked_employee_id,
+                p.employee_name AS prepared_name,p.designation AS prepared_designation,p.mobile AS prepared_mobile,
+                c.employee_name AS checked_name,c.designation AS checked_designation
+                FROM mt_bill_signatories s LEFT JOIN employees p ON p.id=s.prepared_employee_id
+                LEFT JOIN employees c ON c.id=s.checked_employee_id WHERE s.bill_id=?');
+            $signatures->execute([$bill['id']]);$bill['signatories']=$signatures->fetch()?:null;
             $bill['receiving_methods'] = receivingMethodsForCompany($pdo,(int)($bill['receiving_company_id']??0));
             $stmt = $pdo->prepare('SELECT id,status_code,received_amount,settled_short,follow_up_at,note,created_at
                 FROM mt_bill_status_updates WHERE bill_id=:id ORDER BY id DESC');
@@ -1185,6 +1194,29 @@ if ($action !== '') {
             jsonResponse(['success' => true, 'bill' => $bill]);
         }
 
+        if ($action === 'list_bill_signatories') {
+            $billId=(int)($_GET['bill_id']??0);
+            if(!$billId||!canEditAppRecord($pdo,'bills',$billId)||!appCan($pdo,'employees','view'))
+                jsonResponse(['success'=>false,'message'=>'Bill edit and employee view access are required.'],403);
+            $q=$pdo->query('SELECT e.id,e.employee_name,e.designation,e.mobile FROM employees e WHERE '.recordOwnerWhere('e').' ORDER BY e.employee_name');
+            jsonResponse(['success'=>true,'employees'=>$q->fetchAll()]);
+        }
+        if ($action === 'save_bill_signatories' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+            $billId=(int)($_POST['bill_id']??0);
+            if(!$billId||!canEditAppRecord($pdo,'bills',$billId)||!appCan($pdo,'employees','view'))
+                jsonResponse(['success'=>false,'message'=>'Bill edit and employee view access are required.'],403);
+            $slot=(string)($_POST['slot']??'');$employeeId=(int)($_POST['employee_id']??0);
+            $column=['prepared'=>'prepared_employee_id','checked'=>'checked_employee_id'][$slot]??null;
+            if(!$column||$employeeId<0)jsonResponse(['success'=>false,'message'=>'Invalid signature selection.'],422);
+            $pdo->beginTransaction();
+            $q=$pdo->prepare('SELECT e.id FROM employees e WHERE e.id=? AND '.recordOwnerWhere('e').' FOR UPDATE');
+            if($employeeId){
+                $q->execute([$employeeId]);if(!$q->fetchColumn()){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Selected employee is unavailable.'],422);}
+            }
+            $pdo->prepare("INSERT INTO mt_bill_signatories (bill_id,$column) VALUES (?,?)
+                ON DUPLICATE KEY UPDATE $column=VALUES($column)")->execute([$billId,$employeeId?:null]);
+            $pdo->commit();jsonResponse(['success'=>true]);
+        }
         if ($action === 'save_bill_vat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $id=(int)($_POST['id']??0);
             $value=(string)($_POST['vat_included']??'');
