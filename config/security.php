@@ -617,6 +617,7 @@ function recordModuleForAlias(string $alias): ?string
     return match ($alias) {
         'customers','c' => 'clients', 'items' => 'items', 'employees','e' => 'employees', 'departments','d' => 'employees', 'mt_employee_assignments','wa' => 'employees',
         'mt_task_orders','task_order','task_orders' => 'task_orders', 'mt_requisitions','req','requisition' => 'requisitions', 'mt_requisition_materials','mat','material','materials_details' => 'materials_details', 'mt_bills','b' => 'bills',
+        'dc','mt_delivery_challans' => 'task_orders',
         'mt_money_receipts','r' => 'payments', default => null,
     };
 }
@@ -813,7 +814,7 @@ function requireActionPermission(PDO $pdo, string $action): void
 
     if ($module === null) return;
     $recordId=(int)($_POST['id']??$_POST['bill_id']??$_POST['challan_id']??0);
-    if(in_array($action,['receive_delivery_challan','update_delivery_challan','save_delivery_comment'],true)){
+    if(in_array($action,['receive_delivery_challan','update_delivery_challan','save_delivery_comment','save_delivery_challan_signatories'],true)){
         $capability='edit';
     }elseif($action==='delete_delivery_challan'){
         $capability='delete';

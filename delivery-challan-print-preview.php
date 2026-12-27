@@ -78,6 +78,17 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .dc-print-items th,.dc-print-items td{box-sizing:border-box;width:auto!important;min-width:0!important;max-width:none!important}
         .dc-print-items th{position:relative;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;padding-left:5px;padding-right:7px}
         .dc-print-items td{overflow-wrap:anywhere;word-break:normal}
+        .dc-print-signatures .dc-signature{width:100%;border:0;padding:0;display:grid;grid-template-rows:18px 26px auto auto auto auto;justify-items:center;text-align:center;overflow-wrap:anywhere;font-size:calc(10px * var(--dc-print-scale,1))}
+        .dc-signature-line{grid-row:2;width:min(100%,42mm);align-self:end;border-top:1px solid #475467}
+        .dc-signature-caption{grid-row:3;padding-top:4px;font-weight:700}
+        .dc-signature-assigned .dc-signature-caption{grid-row:1;padding:0}
+        .dc-signature-caption:is(button){border:0;background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+        .dc-signature-name{grid-row:3;font-weight:700}.dc-signature-designation{grid-row:4}.dc-signature-company{grid-row:5}.dc-signature-mobile{grid-row:6}
+        .dc-signature-dialog{border:1px solid #cbd5e1;border-radius:10px;padding:18px;min-width:min(340px,90vw);color:#172b4d;background:white}
+        .dc-signature-dialog::backdrop{background:#172b4d55}.dc-signature-dialog h2{font-size:16px;margin:0 0 12px}
+        .dc-signature-dialog select{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:5px}
+        .dc-signature-dialog p{font-size:12px}.dc-signature-dialog>div{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+        @media print{button.dc-signature-caption{padding:0!important;text-decoration:none!important}}
     </style>
 </head>
 <body class="delivery-challan-preview-source">
@@ -97,6 +108,7 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
                 <label class="dc-preview-page-toggle"><input type="checkbox" data-letterhead checked> Print letterhead</label>
                 <label>Letterhead space (mm)<input type="number" min="0" max="100" step="1" data-letterhead-space value="30" style="width:76px;height:34px"></label>
                 <label class="dc-preview-page-toggle"><input type="checkbox" data-page-numbers checked> Page numbers</label>
+                <button class="button button-secondary" type="button" data-export>Export Excel</button>
                 <button class="button button-primary" type="button" data-print>Print</button>
                 <button class="button button-secondary" type="button" data-close>Back</button>
             </div>
@@ -110,6 +122,8 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.deliveryChallanId=<?= $challanId ?>;window.deliveryCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.deliveryCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/delivery-challan-print-preview.js?v=20261227-2" defer></script>
+    <script src="assets/js/preview-xlsx.js?v=4" defer></script>
+    <script src="assets/js/delivery-challan-preview-excel.js?v=1" defer></script>
+    <script src="assets/js/delivery-challan-print-preview.js?v=20261228-signatures-excel" defer></script>
 </body>
 </html>

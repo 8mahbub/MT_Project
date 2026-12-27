@@ -831,6 +831,7 @@ function ensureSchema(PDO $pdo): void
     ensureBillPoNumberSchema($pdo);
     ensureBillDateSchema($pdo);
     ensureBillSignatorySchema($pdo);
+    ensureDeliveryChallanSignatorySchema($pdo);
     $marker = $pdo->prepare('SELECT 1 FROM mt_schema_migrations WHERE migration_key=?');
     $marker->execute(['company_receiving_methods_v1']);
     if ($marker->fetchColumn()) return;
@@ -912,4 +913,25 @@ function ensureBillSignatorySchema(PDO $pdo): void
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         $pdo->prepare('INSERT IGNORE INTO mt_schema_migrations (migration_key) VALUES (?)')->execute(['bill_signatories_v1']);
     } finally { $pdo->query("SELECT RELEASE_LOCK('mt_bill_signatories_v1')"); }
+}
+
+function ensureDeliveryChallanSignatorySchema(PDO $pdo): void
+{
+    $marker=$pdo->prepare('SELECT 1 FROM mt_schema_migrations WHERE migration_key=?');
+    $marker->execute(['delivery_challan_signatories_v1']);
+    if($marker->fetchColumn())return;
+    if((int)$pdo->query("SELECT GET_LOCK('mt_dc_signatories_v1',30)")->fetchColumn()!==1)
+        throw new RuntimeException('Could not acquire delivery signatory migration lock.');
+    try {
+        $marker->execute(['delivery_challan_signatories_v1']);if($marker->fetchColumn())return;
+        $pdo->exec("CREATE TABLE IF NOT EXISTS mt_delivery_challan_signatories (
+            challan_id INT UNSIGNED NOT NULL PRIMARY KEY,
+            prepared_employee_id INT UNSIGNED NULL,
+            delivered_employee_id INT UNSIGNED NULL,
+            CONSTRAINT fk_dc_sign_challan FOREIGN KEY (challan_id) REFERENCES mt_delivery_challans(id) ON DELETE CASCADE ON UPDATE CASCADE,
+            CONSTRAINT fk_dc_sign_prepared FOREIGN KEY (prepared_employee_id) REFERENCES employees(id) ON DELETE SET NULL ON UPDATE CASCADE,
+            CONSTRAINT fk_dc_sign_delivered FOREIGN KEY (delivered_employee_id) REFERENCES employees(id) ON DELETE SET NULL ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $pdo->prepare('INSERT IGNORE INTO mt_schema_migrations (migration_key) VALUES (?)')->execute(['delivery_challan_signatories_v1']);
+    } finally { $pdo->query("SELECT RELEASE_LOCK('mt_dc_signatories_v1')"); }
 }

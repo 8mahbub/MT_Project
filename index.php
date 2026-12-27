@@ -2082,10 +2082,43 @@ if ($action !== '') {
             $user=currentAppUser(); $stmt->execute(['owner'=>currentOwnerId(),'admin'=>(int)($user['is_admin']??0)]);$challans=$stmt->fetchAll();$challanIds=array_map('intval',array_column($challans,'id'));$byChallan=[];if($challanIds){$marks=implode(',',array_fill(0,count($challanIds),'?'));$refStmt=$pdo->prepare("SELECT refs.challan_id,t.id,t.to_number,t.project_name FROM (SELECT challan_id,task_order_id FROM mt_delivery_challan_orders WHERE challan_id IN ($marks) UNION SELECT challan_id,task_order_id FROM mt_delivery_challan_items WHERE challan_id IN ($marks) AND task_order_id IS NOT NULL) refs INNER JOIN mt_task_orders t ON t.id=refs.task_order_id ORDER BY t.id");$refStmt->execute(array_merge($challanIds,$challanIds));foreach($refStmt->fetchAll() as $ref)$byChallan[(int)$ref['challan_id']][]=['id'=>(int)$ref['id'],'label'=>$ref['to_number']?:$ref['project_name']];}foreach($challans as &$row){$row['can_delete']=(int)appCan($pdo,'task_orders','delete');$row['task_order_records']=$byChallan[(int)$row['id']]??[];}unset($row);jsonResponse(['success'=>true,'challans'=>$challans]);
         }
 
+        if (in_array($action,['list_delivery_challan_signatories','save_delivery_challan_signatories'],true)) {
+            $challanId=(int)($_POST['challan_id']??$_GET['challan_id']??0);
+            $editable=$pdo->prepare('SELECT 1 FROM mt_delivery_challans dc WHERE dc.id=? AND '.recordEditWhere('dc'));
+            $editable->execute([$challanId]);
+            if(!$challanId||!appCan($pdo,'task_orders','edit')||!appCan($pdo,'employees','view')||!$editable->fetchColumn())
+                jsonResponse(['success'=>false,'message'=>'Delivery edit and employee view access are required.'],403);
+            if($action==='list_delivery_challan_signatories'){
+                $q=$pdo->query('SELECT e.id,e.employee_name,e.designation,e.mobile FROM employees e WHERE '.recordOwnerWhere('e').' ORDER BY e.employee_name');
+                jsonResponse(['success'=>true,'employees'=>$q->fetchAll()]);
+            }
+            if($_SERVER['REQUEST_METHOD']!=='POST')jsonResponse(['success'=>false,'message'=>'POST is required.'],405);
+            $slot=(string)($_POST['slot']??'');$employeeId=(int)($_POST['employee_id']??0);
+            $column=['prepared'=>'prepared_employee_id','delivered'=>'delivered_employee_id'][$slot]??null;
+            if(!$column||$employeeId<0)jsonResponse(['success'=>false,'message'=>'Invalid signature selection.'],422);
+            $pdo->beginTransaction();
+            if($employeeId){
+                $q=$pdo->prepare('SELECT e.id FROM employees e WHERE e.id=? AND '.recordOwnerWhere('e').' FOR UPDATE');
+                $q->execute([$employeeId]);
+                if(!$q->fetchColumn()){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'Selected employee is unavailable.'],422);}
+            }
+            $pdo->prepare("INSERT INTO mt_delivery_challan_signatories (challan_id,$column) VALUES (?,?)
+                ON DUPLICATE KEY UPDATE $column=VALUES($column)")->execute([$challanId,$employeeId?:null]);
+            $pdo->commit();jsonResponse(['success'=>true]);
+        }
         if ($action === 'get_delivery_challan') {
             $stmt=$pdo->prepare('SELECT dc.*,c.customer_name,co.company_name,co.address AS client_address FROM mt_delivery_challans dc LEFT JOIN customers c ON c.id=dc.client_id LEFT JOIN companies co ON co.id=c.company_id WHERE dc.id=:id AND (dc.created_by=:owner OR :admin=1)');
             $user=currentAppUser(); $stmt->execute(['id'=>(int)($_GET['id']??0),'owner'=>currentOwnerId(),'admin'=>(int)($user['is_admin']??0)]); $challan=$stmt->fetch();
             if(!$challan) jsonResponse(['success'=>false,'message'=>'Delivery challan not found.'],404);
+            $editable=$pdo->prepare('SELECT 1 FROM mt_delivery_challans dc WHERE dc.id=? AND '.recordEditWhere('dc'));
+            $editable->execute([$challan['id']]);
+            $challan['can_assign_signatories']=appCan($pdo,'task_orders','edit')&&appCan($pdo,'employees','view')&&(bool)$editable->fetchColumn();
+            $q=$pdo->prepare('SELECT s.prepared_employee_id,s.delivered_employee_id,
+                p.employee_name AS prepared_name,p.designation AS prepared_designation,p.mobile AS prepared_mobile,
+                d.employee_name AS delivered_name,d.designation AS delivered_designation
+                FROM mt_delivery_challan_signatories s LEFT JOIN employees p ON p.id=s.prepared_employee_id
+                LEFT JOIN employees d ON d.id=s.delivered_employee_id WHERE s.challan_id=?');
+            $q->execute([$challan['id']]);$challan['signatories']=$q->fetch()?:null;
             $q=$pdo->prepare('SELECT i.*,t.to_number,t.project_name FROM mt_delivery_challan_items i LEFT JOIN mt_task_orders t ON t.id=i.task_order_id WHERE i.challan_id=:id ORDER BY i.serial_no,i.id');$q->execute(['id'=>$challan['id']]);$challan['items']=$q->fetchAll();
             $q=$pdo->prepare('SELECT refs.task_order_id AS id,t.to_number,t.project_name,t.delivery_at FROM (SELECT task_order_id FROM mt_delivery_challan_orders WHERE challan_id=:orders_id UNION SELECT task_order_id FROM mt_delivery_challan_items WHERE challan_id=:items_id AND task_order_id IS NOT NULL) refs INNER JOIN mt_task_orders t ON t.id=refs.task_order_id ORDER BY t.id');$q->execute(['orders_id'=>$challan['id'],'items_id'=>$challan['id']]);$challan['task_orders']=$q->fetchAll();
             $q=$pdo->prepare('SELECT reason,created_at FROM mt_delivery_challan_issues WHERE challan_id=:id ORDER BY id DESC');$q->execute(['id'=>$challan['id']]);$challan['issues']=$q->fetchAll();

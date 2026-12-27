@@ -66,7 +66,60 @@
         const content=document.createElement('div');content.className='dc-preview-page-content';content.style.height=`${height-margin.box[0]-margin.box[2]}mm`;content.style.setProperty('--dc-print-scale',settings.scale/100);
         page.append(content);stage.append(page);return{page,content};
     }
-    function signatures(){const box=document.createElement('div');box.className='dc-print-signatures';['Prepared by','Delivered by','Received by / Seal'].forEach(label=>{const line=document.createElement('div');line.textContent=label;box.append(line);});return box;}
+    function signatures(){
+        const box=document.createElement('div');box.className='dc-print-signatures';
+        ['Prepared by','Delivered by','Received by / Seal'].forEach((label,index)=>{
+            const signature=document.createElement('div');signature.className='dc-signature';
+            const slot=['prepared','delivered',null][index],info=challan.signatories||{};
+            const name=slot?info[slot+'_name']:'';
+            if(name)signature.classList.add('dc-signature-assigned');
+            const line=document.createElement('span');line.className='dc-signature-line';line.setAttribute('aria-hidden','true');signature.append(line);
+            const caption=document.createElement(slot&&Number(challan.can_assign_signatories)?'button':'span');
+            caption.className='dc-signature-caption';caption.textContent=label;
+            if(caption.tagName==='BUTTON'){
+                caption.type='button';caption.addEventListener('click',()=>chooseSignatory(slot,label));
+            }
+            signature.append(caption);
+            if(name){
+                const add=(className,value)=>{if(!value)return;const item=document.createElement('span');item.className=className;item.textContent=value;signature.append(item);};
+                add('dc-signature-name',name);add('dc-signature-designation',info[slot+'_designation']);
+                add('dc-signature-company',window.deliveryCompanyName);if(slot==='prepared')add('dc-signature-mobile',info.prepared_mobile);
+            }
+            box.append(signature);
+        });return box;
+    }
+    async function chooseSignatory(slot,label){
+        const dialog=document.createElement('dialog');dialog.className='dc-signature-dialog';
+        const title=document.createElement('h2');title.textContent=label;
+        const select=document.createElement('select');select.setAttribute('aria-label','Employee');select.add(new Option('No name',''));
+        const status=document.createElement('p');status.setAttribute('role','status');status.textContent='Loading employees...';
+        const actions=document.createElement('div'),cancel=document.createElement('button'),saveButton=document.createElement('button');
+        cancel.type=saveButton.type='button';cancel.className='button button-secondary';saveButton.className='button button-primary';
+        cancel.textContent='Cancel';saveButton.textContent='Save';saveButton.disabled=true;
+        actions.append(cancel,saveButton);dialog.append(title,select,status,actions);document.body.append(dialog);
+        cancel.onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+        try{
+            const response=await fetch('index.php?action=list_delivery_challan_signatories&challan_id='+encodeURIComponent(window.deliveryChallanId),{credentials:'same-origin'});
+            const data=await response.json();if(!response.ok||!data.success)throw Error(data.message||'Could not load employees.');
+            data.employees.forEach(e=>select.add(new Option([e.employee_name,e.designation].filter(Boolean).join(' / '),e.id)));
+            select.value=String(challan.signatories?.[slot+'_employee_id']||'');status.textContent='';saveButton.disabled=false;
+            saveButton.onclick=async()=>{
+                saveButton.disabled=cancel.disabled=true;status.textContent='Saving...';
+                try{
+                    const body=new URLSearchParams({action:'save_delivery_challan_signatories',challan_id:String(window.deliveryChallanId),slot,employee_id:select.value||'0'});
+                    const response=await fetch('index.php',{method:'POST',credentials:'same-origin',body});const result=await response.json();
+                    if(!response.ok||!result.success)throw Error(result.message||'Could not save signature.');
+                    const employee=data.employees.find(e=>String(e.id)===select.value);
+                    challan.signatories=challan.signatories||{};
+                    challan.signatories[slot+'_employee_id']=employee?.id||null;
+                    challan.signatories[slot+'_name']=employee?.employee_name||'';
+                    challan.signatories[slot+'_designation']=employee?.designation||'';
+                    if(slot==='prepared')challan.signatories.prepared_mobile=employee?.mobile||'';
+                    dialog.close();render();
+                }catch(error){status.textContent=error.message;saveButton.disabled=cancel.disabled=false;}
+            };
+        }catch(error){status.textContent=error.message;}
+    }
     function render(){
         const stage=$('[data-pages]');if(!stage||!challan)return;
         const margin=margins(settings.margin);if(!margin){$('[data-status]').textContent='Enter 1–4 valid margin values from 0 to 100.';return;}
@@ -115,7 +168,8 @@
         const frame=document.createElement('iframe');frame.id='dcSnapshotFrame';frame.title='Delivery Challan print output';frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;z-index:-1';document.body.append(frame);
         const target=frame.contentDocument;const [width,height]=pageDimensions();target.open();target.write(`<!doctype html><html><head><meta charset="utf-8"><base href="${window.location.href}"><link rel="stylesheet" href="assets/css/app.css?v=20261215-delivery-preview-4"></head><body class="delivery-challan-preview-source"></body></html>`);target.close();
         const style=target.createElement('style');style.textContent=`${[...document.querySelectorAll('style')].map(node=>node.textContent).join('\n')}\n@page{size:${width}mm ${height}mm;margin:0}@media print{html,body{height:auto!important;min-height:0!important;margin:0!important;overflow:visible!important;background:#fff!important}.dc-preview-pages{display:block!important}.dc-preview-page{transform:none!important;margin:0!important;box-shadow:none!important;break-after:page!important;page-break-after:always!important}.dc-preview-page:last-child{break-after:auto!important;page-break-after:auto!important}}`;
-        target.head.append(style);const copy=pages.cloneNode(true);copy.querySelectorAll('.doc-column-handle').forEach(h=>h.remove());target.body.append(copy);
+        target.head.append(style);const copy=pages.cloneNode(true);copy.querySelectorAll('.doc-column-handle').forEach(h=>h.remove());
+        copy.querySelectorAll('button.dc-signature-caption').forEach(button=>{const label=target.createElement('span');label.className='dc-signature-caption';label.textContent=button.textContent;button.replaceWith(label);});target.body.append(copy);
         const invoke=()=>{const win=frame.contentWindow;if(!win)return;win.addEventListener('afterprint',()=>setTimeout(()=>frame.remove(),200),{once:true});win.focus();win.print();};
         const sheet=target.querySelector('link[rel=stylesheet]');sheet.addEventListener('load',invoke,{once:true});sheet.addEventListener('error',invoke,{once:true});if(sheet.sheet)invoke();
     }
@@ -142,6 +196,13 @@
     });
     $('[data-page-numbers]').addEventListener('change',event=>{settings.pageNumbers=event.target.checked;render();save();});
     $('[data-print]').addEventListener('click',printPages);
+    $('[data-export]').addEventListener('click',()=>{
+        try{
+            const pages=[...document.querySelectorAll('.dc-preview-page')];
+            const model=window.DeliveryChallanPreviewExcel.build(pages,{...settings,margins:margins(settings.margin).box});
+            window.PreviewXlsx.downloadGrid({...model,filename:'Delivery-Challan-'+Number(window.deliveryChallanId)+'.xlsx',sheetName:'Delivery Challan'});
+        }catch(error){console.error('Delivery Challan export failed:',error);window.alert('Could not export the preview. '+error.message);}
+    });
     $('[data-close]').addEventListener('click',()=>{location.href=`delivery-challan-view.php?id=${encodeURIComponent(window.deliveryChallanId)}`;});
     window.addEventListener('resize',fitPages);load();
 })();
