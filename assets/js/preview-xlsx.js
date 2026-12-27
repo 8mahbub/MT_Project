@@ -62,24 +62,29 @@
 
     function gridSheet(rows,widths,registry,options){
         const merges=[],rowXml=[],breaks=options.breaks||[];
+        const grid=rows.map(()=>new Map());
         rows.forEach((row,r)=>{
-            const cells=new Map();
             for(const cell of row.cells||[]){
                 const start=cell.start,end=cell.end??start;
-                if(start<0||end>=widths.length||end<start)throw Error('Invalid spreadsheet cell range.');
-                if(end>start)merges.push(col(start)+(r+1)+':'+col(end)+(r+1));
+                const bottom=r+Math.max(1,cell.rowSpan||1)-1;
+                if(start<0||end>=widths.length||end<start||bottom>=rows.length)throw Error('Invalid spreadsheet cell range.');
+                if(end>start||bottom>r)merges.push(col(start)+(r+1)+':'+col(end)+(bottom+1));
                 const base=cell.style||{font:'Arial',size:9,color:'111827',edges:{}};
-                for(let c=start;c<=end;c++){
+                for(let y=r;y<=bottom;y++)for(let c=start;c<=end;c++){
+                    const cells=grid[y];
                     if(cells.has(c))throw Error('Overlapping spreadsheet cells.');
                     const edges={};for(const side of ['top','bottom','left','right']){
-                        if(base.edges?.[side]&&((side==='top'||side==='bottom')||(side==='left'&&c===start)||(side==='right'&&c===end)))edges[side]=base.edges[side];
+                        if(base.edges?.[side]&&((side==='top'&&y===r)||(side==='bottom'&&y===bottom)||(side==='left'&&c===start)||(side==='right'&&c===end)))edges[side]=base.edges[side];
                     }
-                    const style=registry.add({...base,edges}),value=c===start?(cell.value??''):'';
-                    const ref=col(c)+(r+1),a=' r="'+ref+'" s="'+style+'"';
+                    const style=registry.add({...base,edges}),value=c===start&&y===r?(cell.value??''):'';
+                    const ref=col(c)+(y+1),a=' r="'+ref+'" s="'+style+'"';
                     cells.set(c,typeof value==='number'&&Number.isFinite(value)?'<c'+a+'><v>'+value+'</v></c>':
                         value===''?'<c'+a+'/>':'<c'+a+' t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>');
                 }
             }
+        });
+        rows.forEach((row,r)=>{
+            const cells=grid[r];
             rowXml.push('<row r="'+(r+1)+'" ht="'+Math.min(409,Math.max(1,row.height||15)).toFixed(2)+'" customHeight="1">'+[...cells].sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('')+'</row>');
         });
         const cols=widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.max(.1,w).toFixed(3)+'" customWidth="1"/>').join('');
@@ -108,5 +113,19 @@
         ];
         const url=URL.createObjectURL(zip(files)),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
-    global.PreviewXlsx=Object.freeze({downloadGrid,styleOf});
+    function tableColumns(table,fallback=[]){
+        if(!table)throw Error('The main table was not found.');
+        const header=table.tHead?.rows[table.tHead.rows.length-1]||table.rows[0];
+        if(!header)throw Error('The main table has no columns.');
+        const labels=[],measured=[];
+        for(const cell of header.cells){
+            if(cell.hidden||getComputedStyle(cell).display==='none')continue;
+            const span=cell.colSpan||1,rect=cell.getBoundingClientRect();
+            for(let i=0;i<span;i++){labels.push(cell.innerText.trim());measured.push(rect.width/span);}
+        }
+        if(!labels.length)throw Error('The main table has no columns.');
+        const weights=measured.every(n=>n>0)?measured:fallback.length===labels.length?fallback:labels.map(()=>1);
+        return {count:labels.length,labels,weights};
+    }
+    global.PreviewXlsx=Object.freeze({downloadGrid,styleOf,tableColumns});
 })(window);

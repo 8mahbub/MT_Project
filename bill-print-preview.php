@@ -157,8 +157,8 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.billPreviewId=<?= $billId ?>;window.billCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.billCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/preview-xlsx.js?v=2" defer></script>
-    <script src="assets/js/bill-preview-excel.js?v=2" defer></script>
+    <script src="assets/js/preview-xlsx.js?v=3" defer></script>
+    <script src="assets/js/bill-preview-excel.js?v=3" defer></script>
     <script src="assets/js/bill-print-preview.js?v=18-excel-grid" defer></script>
 </body>
 </html>
