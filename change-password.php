@@ -39,11 +39,15 @@ try {
                 unset($_SESSION['mt_must_change_password'], $_SESSION['mt_password_csrf']);
                 session_regenerate_id(true);
                 recordActivity($pdo, 'password_change', 'Changed password', 'User', (int)$user['id'], $user['username'], 'Password changed successfully');
-                header('Location: ' . appLandingPage($pdo));
+                header('Location: ' . appLandingPage($pdo),true,303);
                 exit;
             }
         }
     }
+    if(($_SERVER['REQUEST_METHOD']??'GET')==='POST' && $error!==''){
+        $_SESSION['mt_password_error']=$error;header('Location: change-password.php',true,303);exit;
+    }
+    if(isset($_SESSION['mt_password_error'])){$error=(string)$_SESSION['mt_password_error'];unset($_SESSION['mt_password_error']);}
     $company = appCompanyProfile($pdo);
     $companyName = htmlspecialchars($company['company_name'], ENT_QUOTES, 'UTF-8');
 } catch (Throwable $exception) {

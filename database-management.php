@@ -164,7 +164,7 @@ if(($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
         else throw new RuntimeException('Unknown action.');
         $_SESSION['dbm_flash']=['type'=>'success','text'=>$message];
     } catch(Throwable $error) { $_SESSION['dbm_flash']=['type'=>'error','text'=>$error->getMessage()]; }
-    header('Location: database-management.php'); exit;
+    header('Location: database-management.php',true,303); exit;
 }
 if(empty($_SESSION['dbm_csrf']))$_SESSION['dbm_csrf']=bin2hex(random_bytes(32));
 $csrf=(string)$_SESSION['dbm_csrf']; $flash=$_SESSION['dbm_flash']??null; unset($_SESSION['dbm_flash']);

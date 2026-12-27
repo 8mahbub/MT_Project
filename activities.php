@@ -14,7 +14,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'&&($_POST['activity_action']??'')==='delet
     $date=DateTimeImmutable::createFromFormat('!Y-m-d',$cutoff);$dateErrors=DateTimeImmutable::getLastErrors();
     if(!hash_equals($csrfToken,$postedToken)||!$date||($dateErrors&&($dateErrors['warning_count']||$dateErrors['error_count']))||$date->format('Y-m-d')!==$cutoff){http_response_code(422);exit('Invalid or expired request. Reload the Activities page and try again.');}
     try{$pdo->beginTransaction();$delete=$pdo->prepare('DELETE FROM mt_activity_logs WHERE created_at>=:cutoff');$delete->execute(['cutoff'=>$cutoff.' 00:00:00']);$deleted=(int)$delete->rowCount();recordActivity($pdo,'audit_history_delete','Deleted activity history','Activity Log',null,null,'Deleted '.$deleted.' activity record(s) from '.$cutoff.' onward');$pdo->commit();}catch(Throwable $error){if($pdo->inTransaction())$pdo->rollBack();http_response_code(500);exit('Could not delete activity history.');}
-    header('Location: activities.php?history_deleted=1&history_count='.$deleted.'&history_from='.rawurlencode($cutoff));exit;
+    header('Location: activities.php?history_deleted=1&history_count='.$deleted.'&history_from='.rawurlencode($cutoff),true,303);exit;
 }
 $search=trim((string)($_GET['q']??''));
 $normalizeFilters=static function(mixed $value):array{$values=is_array($value)?$value:($value!==null&&$value!==''?[$value]:[]);$values=array_map(static fn($item):string=>trim((string)$item),$values);return array_values(array_unique(array_filter($values,static fn(string $item):bool=>$item!=='')));};

@@ -6,7 +6,7 @@ require_once __DIR__ . '/config/security.php';
 $error = '';
 try {
     $pdo = database(); ensureSchema($pdo); ensureSecuritySchema($pdo);
-    if (currentAppUser()) { requireLogin($pdo); header('Location: ' . appLandingPage($pdo)); exit; }
+    if (currentAppUser()) { requireLogin($pdo); header('Location: ' . appLandingPage($pdo),true,303); exit; }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         enforceSameOriginPost();
         $username = trim((string)($_POST['username'] ?? ''));
@@ -29,15 +29,22 @@ try {
                 $_SESSION['mt_user'] = ['id' => (int)$user['id'], 'username' => $user['username'], 'is_admin' => (int)$user['is_admin'], 'session_version' => (int)$user['session_version']];
                 if (mb_strlen($password, 'UTF-8') < 12) $_SESSION['mt_must_change_password'] = true;
                 recordActivity($pdo, 'login', 'Signed in', 'Session', null, null, 'Successful sign-in');
-                if (!empty($_SESSION['mt_must_change_password'])) { header('Location: change-password.php'); exit; }
-                header('Location: ' . appLandingPage($pdo)); exit;
+                if (!empty($_SESSION['mt_must_change_password'])) { header('Location: change-password.php',true,303); exit; }
+                header('Location: ' . appLandingPage($pdo),true,303); exit;
             }
             recordFailedLoginAttempt($pdo, $username);
             recordActivity($pdo, 'login_failed', 'Failed sign-in', 'Session', null, null, 'Invalid credentials or inactive account', ['id'=>null,'username'=>'Unknown']);
             $error = 'The username or password is incorrect, or this account is inactive.';
         }
+        if($error!==''){
+            $_SESSION['mt_login_error']=$error;
+            header('Location: login.php',true,303);exit;
+        }
     }
 } catch (Throwable $exception) { $error = 'Database connection failed. Start MySQL and check config/database.php.'; }
+if(($_SERVER['REQUEST_METHOD']??'GET')==='GET' && isset($_SESSION['mt_login_error'])){
+    $error=(string)$_SESSION['mt_login_error'];unset($_SESSION['mt_login_error']);
+}
 $companyProfile = appCompanyProfile($pdo ?? null);
 $companyName = htmlspecialchars($companyProfile['company_name'], ENT_QUOTES, 'UTF-8');
 ?>
