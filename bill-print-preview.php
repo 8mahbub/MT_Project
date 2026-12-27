@@ -89,7 +89,18 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .bp-signature-size{grid-area:1/1;visibility:hidden}
         .bp-signature-caption{grid-area:1/1}
 
-        .bp-print-payment-methods{margin-top:12px;text-align:left;overflow-wrap:anywhere}
+        .bp-print-bill-title{margin:4px 0 12px;text-align:center;font-size:calc(18px * var(--bp-print-scale,1));font-weight:700;text-decoration:underline;text-underline-offset:3px;color:#172b4d;overflow-wrap:anywhere}
+        .bp-print-header{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+        .bp-print-left-info,.bp-print-right-info{min-width:0;overflow-wrap:anywhere}
+        .bp-print-left-info{font-size:calc(11px * var(--bp-print-scale,1));line-height:1.4}
+        .bp-bill-date{margin-bottom:10px}.bp-bill-to{margin-bottom:3px}.bp-bill-address{white-space:pre-line}
+        .bp-bill-attention,.bp-bill-subject{margin-top:10px;white-space:pre-line}
+        .bp-print-ref-table{display:grid;margin:0;border:1px solid #737d8b}
+        .bp-print-ref-row{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);min-height:0}
+        .bp-print-ref-row+ .bp-print-ref-row{border-top:1px solid #aeb8c5}
+        .bp-print-ref-row dt,.bp-print-ref-row dd{margin:0;padding:4px 5px;font-size:calc(10px * var(--bp-print-scale,1));overflow-wrap:anywhere}
+        .bp-print-ref-row dt{border-right:1px solid #aeb8c5;font-weight:700}
+        .bp-print-payment-methods{margin-top:10px;text-align:left;font-size:calc(11px * var(--bp-print-scale,1));overflow-wrap:anywhere}
         .bp-print-payment-methods>strong{display:block}
         .bp-print-payment-method{margin-top:5px;line-height:1.35}
         .bp-print-payment-instructions{white-space:pre-line}
@@ -128,6 +139,6 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.billPreviewId=<?= $billId ?>;window.billCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.billCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/bill-print-preview.js?v=11-receiving-methods" defer></script>
+    <script src="assets/js/bill-print-preview.js?v=12-bill-header" defer></script>
 </body>
 </html>

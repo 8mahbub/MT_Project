@@ -1141,7 +1141,7 @@ if ($action !== '') {
         }
 
         if ($action === 'get_bill') {
-            $stmt = $pdo->prepare("SELECT b.*, c.customer_name, co.company_name, COALESCE(b.company_id,c.company_id) AS receiving_company_id, " . recordEditFlagSql('b','bills') . ', ' . recordDeleteFlagSql('b') . ",
+            $stmt = $pdo->prepare("SELECT b.*, c.customer_name, co.company_name, co.address AS company_address, COALESCE(b.company_id,c.company_id) AS receiving_company_id, " . recordEditFlagSql('b','bills') . ', ' . recordDeleteFlagSql('b') . ",
                     CASE WHEN status.status_code='Deleted' THEN 'Deleted'
                          WHEN COALESCE(status.settled_short,0)=1 OR (b.total_amount>0 AND COALESCE(payments.total_received,0)+COALESCE(discounts.total_discount,0)>=b.total_amount) THEN 'Paid'
                          WHEN COALESCE(status.status_code,'Due')='Issue' THEN 'Issue'
@@ -1323,6 +1323,11 @@ if ($action !== '') {
                 foreach($inserts as $values)$insert->execute($values+['bill_id'=>$billId,'serial_no'=>++$serial]);
             }
             if($removeIds){$marks=implode(',',array_fill(0,count($removeIds),'?'));$delete=$pdo->prepare("DELETE FROM mt_bill_items WHERE bill_id=? AND id IN ($marks)");$delete->execute(array_merge([$billId],$removeIds));}
+            if(array_key_exists('po_number',$_POST)){
+                $poNumber=trim((string)$_POST['po_number']);
+                if(mb_strlen($poNumber,'UTF-8')>100){$pdo->rollBack();jsonResponse(['success'=>false,'message'=>'PO number must be 100 characters or fewer.'],422);}
+                $pdo->prepare('UPDATE mt_bills SET po_number=? WHERE id=?')->execute([$poNumber!==''?$poNumber:null,$billId]);
+            }
             $pdo->prepare('UPDATE mt_bills SET total_amount=:amount WHERE id=:id')->execute(['amount'=>number_format($newTotal,2,'.',''),'id'=>$billId]);
             if($willDelete){
                 $pdo->prepare("INSERT INTO mt_bill_status_updates (bill_id,status_code,received_amount,settled_short,note) VALUES (:bill_id,'Deleted',0,0,:note)")
@@ -1481,6 +1486,8 @@ if ($action !== '') {
             if (!appCan($pdo, 'task_orders', 'view')) jsonResponse(['success'=>false,'message'=>'Task Order view permission is required to create a bill.'],403);
             $billNumber = trim((string)($_POST['bill_number'] ?? ''));
             $billSubject = trim((string)($_POST['subject'] ?? ''));
+            $poNumber = trim((string)($_POST['po_number'] ?? ''));
+            if(mb_strlen($poNumber,'UTF-8')>100)jsonResponse(['success'=>false,'message'=>'PO number must be 100 characters or fewer.'],422);
             if ($billNumber === '' || mb_strlen($billNumber, 'UTF-8') > 40) jsonResponse(['success'=>false,'message'=>'Enter a bill number (up to 40 characters).'],422);
             if ($billSubject === '' || mb_strlen($billSubject, 'UTF-8') > 255) jsonResponse(['success'=>false,'message'=>'Enter a bill subject (up to 255 characters).'],422);
             $taskOrderIds = array_values(array_unique(array_filter(array_map('intval', explode(',', (string)($_POST['task_order_ids'] ?? ''))))));
@@ -1576,8 +1583,8 @@ if ($action !== '') {
                 $pdo->rollBack();
                 jsonResponse(['success'=>false,'message'=>'This bill number is already used by this company. Choose a different bill number.'],409);
             }
-            $stmt = $pdo->prepare('INSERT INTO mt_bills (bill_number,subject,company_id,client_id,total_amount,created_by) VALUES (:bill_number,:subject,:company_id,:client_id,:total_amount,:created_by)');
-            $stmt->execute(['bill_number'=>$billNumber, 'subject'=>$billSubject, 'company_id' => $companyIds[0], 'client_id'=>$billClientId, 'total_amount' => number_format($billTotal, 2, '.', ''), 'created_by' => currentOwnerId()]);
+            $stmt = $pdo->prepare('INSERT INTO mt_bills (bill_number,po_number,subject,company_id,client_id,total_amount,created_by) VALUES (:bill_number,:po_number,:subject,:company_id,:client_id,:total_amount,:created_by)');
+            $stmt->execute(['bill_number'=>$billNumber, 'po_number'=>$poNumber!==''?$poNumber:null, 'subject'=>$billSubject, 'company_id' => $companyIds[0], 'client_id'=>$billClientId, 'total_amount' => number_format($billTotal, 2, '.', ''), 'created_by' => currentOwnerId()]);
             $billId = (int)$pdo->lastInsertId();
             $referenceNumber = '#' . str_pad((string)$billId, 4, '0', STR_PAD_LEFT);
             $stmt = $pdo->prepare('UPDATE mt_bills SET reference_number=:reference_number WHERE id=:id');

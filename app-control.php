@@ -21,26 +21,19 @@ $companyName=htmlspecialchars($profile['company_name'],ENT_QUOTES,'UTF-8');
         <form id="receivingMethodForm">
             <input type="hidden" name="id" value="0">
             <h3 id="receivingFormTitle">Add payment method</h3>
-            <label class="field"><span>Method name</span><input name="label" maxlength="190" required placeholder="e.g. City Bank transfer"></label>
-            <label class="field"><span>Type</span><select name="method_type"><option value="bank">Bank transfer</option><option value="wallet">Mobile wallet</option><option value="cash">Cash</option><option value="other">Other</option></select></label>
-            <div data-types="bank wallet" class="receiving-fields">
-                <label class="field"><span>Account name</span><input name="account_name" maxlength="190"></label>
-                <label class="field"><span>Account / wallet number</span><input name="account_number" maxlength="100"></label>
-            </div>
-            <div data-types="bank" class="receiving-fields">
-                <label class="field"><span>Bank name</span><input name="bank_name" maxlength="190"></label>
-                <label class="field"><span>Branch</span><input name="branch" maxlength="190"></label>
-                <label class="field"><span>Routing number</span><input name="routing_number" maxlength="100"></label>
-            </div>
-            <div data-types="wallet" class="receiving-fields"><label class="field"><span>Wallet provider</span><input name="wallet_provider" maxlength="100" placeholder="e.g. bKash"></label></div>
-            <label class="field"><span>Payment instructions</span><textarea name="instructions" maxlength="2000" rows="3"></textarea></label>
+            <input type="hidden" name="method_type" value="bank">
+            <label class="field"><span>Bank name</span><input name="bank_name" maxlength="190" required></label>
+            <label class="field"><span>A/C Name</span><input name="account_name" maxlength="190" required></label>
+            <label class="field"><span>A/C Number</span><input name="account_number" maxlength="100" required></label>
+            <label class="field"><span>Branch name</span><input name="branch" maxlength="190"></label>
+            <label class="field"><span>Routing number</span><input name="routing_number" maxlength="100"></label>
             <fieldset class="receiving-companies"><legend>Show on bills for companies</legend><input type="search" id="receivingCompanySearch" placeholder="Search companies" aria-label="Search companies"><div id="receivingCompanyList"></div></fieldset>
-            <label class="share-check"><input type="checkbox" name="is_active" value="1" checked> Active</label>
+            <input type="hidden" name="is_active" value="1">
             <div class="receiving-form-actions"><button class="button button-primary" type="submit">Save method</button><button class="button button-secondary" type="button" data-delete-receiving hidden>Delete</button></div>
         </form>
     </div>
     <p id="receivingFeedback" role="status"></p>
 </dialog>
 <link rel="stylesheet" href="assets/css/company-payment-methods.css?v=1">
-<script src="assets/js/company-payment-methods.js?v=1" defer></script>
+<script src="assets/js/company-payment-methods.js?v=2" defer></script>
 <script>window.companyProfile=<?= json_encode($profile,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT) ?>;</script><script src="assets/js/app-control.js?v=20261126-6" defer></script><script src="assets/js/report-nav.js?v=20261214-nav" defer></script><script src="assets/js/reminders.js?v=20261227-resizable-todo" defer></script></body></html>

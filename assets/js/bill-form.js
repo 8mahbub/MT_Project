@@ -305,7 +305,7 @@ $('#billForm').addEventListener('submit', async event => {
     const button = $('button[type="submit"]', event.currentTarget); button.disabled = true;
     try {
         const body = new FormData();
-        body.set('action', 'save_bill'); body.set('bill_number', $('#billNumber').value.trim()); body.set('subject', $('#billSubject').value.trim()); body.set('task_order_ids', [...selectedTaskOrderIds].join(',')); body.set('items_json', JSON.stringify(billLines));
+        body.set('po_number', $('#billPoNumber').value.trim()); body.set('action', 'save_bill'); body.set('bill_number', $('#billNumber').value.trim()); body.set('subject', $('#billSubject').value.trim()); body.set('task_order_ids', [...selectedTaskOrderIds].join(',')); body.set('items_json', JSON.stringify(billLines));
         const result = await request('index.php', { method: 'POST', body });
         window.location.href = `bill-view.php?id=${encodeURIComponent(result.id)}&saved=1`;
     } catch (error) { message.textContent = error.message; message.classList.add('error'); }

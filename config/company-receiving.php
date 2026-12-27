@@ -31,10 +31,12 @@ function saveCompanyReceivingMethod(PDO $pdo, array $input): int
         if (mb_strlen($value) > $limit) throw new InvalidArgumentException('A payment method field is too long.');
         return $value;
     };
-    $label = $field('label',190);
     $type = $field('method_type',20);
+    $label = $type==='bank' ? $field('bank_name',190) : $field('label',190);
     if ($label === '' || !in_array($type,['bank','wallet','cash','other'],true))
         throw new InvalidArgumentException('Enter a method name and select a type.');
+    if ($type==='bank' && ($field('account_name',190)==='' || $field('account_number',100)===''))
+        throw new InvalidArgumentException('Enter A/C Name and A/C Number.');
     $id = filter_var($input['id'] ?? 0,FILTER_VALIDATE_INT);
     if ($id === false || $id < 0) throw new InvalidArgumentException('Invalid payment method ID.');
     $rawIds = $input['company_ids'] ?? [];
@@ -65,9 +67,11 @@ function saveCompanyReceivingMethod(PDO $pdo, array $input): int
             if (count($q->fetchAll()) !== count($companyIds)) throw new InvalidArgumentException('A selected company no longer exists.');
         }
         if ($id) {
-            $q=$pdo->prepare('SELECT id FROM mt_company_receiving_methods WHERE id=? FOR UPDATE');
+            $q=$pdo->prepare('SELECT * FROM mt_company_receiving_methods WHERE id=? FOR UPDATE');
             $q->execute([$id]);
-            if (!$q->fetchColumn()) throw new InvalidArgumentException('Payment method not found.');
+            $existing=$q->fetch();
+            if (!$existing) throw new InvalidArgumentException('Payment method not found.');
+            if (!array_key_exists('instructions',$input)) $values['instructions']=$existing['instructions'];
             $assign=implode(',',array_map(static fn($key)=>"$key=:$key",array_keys($values)));
             $pdo->prepare("UPDATE mt_company_receiving_methods SET $assign WHERE id=:id")->execute($values+['id'=>$id]);
         } else {

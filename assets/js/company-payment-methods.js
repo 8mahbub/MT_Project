@@ -7,7 +7,7 @@
     const feedback=dialog.querySelector('#receivingFeedback');
     const search=dialog.querySelector('#receivingCompanySearch');
     let methods=[], companyData=[];
-    const types={bank:'Bank transfer',wallet:'Mobile wallet',cash:'Cash',other:'Other'};
+    const types={bank:'Bank account',wallet:'Mobile wallet',cash:'Cash',other:'Other'};
     const element=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;return node;};
     async function request(action,body){
         const response=await fetch('index.php?action='+action,body?{method:'POST',body}:{cache:'no-store'});
@@ -40,18 +40,20 @@
         for(const key of ['label','method_type','account_name','account_number','bank_name','branch','routing_number','wallet_provider','instructions']){
             if(method&&form.elements[key])form.elements[key].value=method[key]||'';
         }
-        form.elements.is_active.checked=method?Number(method.is_active)===1:true;
+        if(method && !form.elements.bank_name.value)form.elements.bank_name.value=method.label||'';
+        form.elements.method_type.value='bank';
+        form.elements.is_active.value=method?String(Number(method.is_active)): '1';
         dialog.querySelector('#receivingFormTitle').textContent=method?'Edit payment method':'Add payment method';
         dialog.querySelector('[data-delete-receiving]').hidden=!method;
         renderCompanies((method?.company_ids||[]).map(Number));syncType();message('');
     }
     function copyText(method){
-        const fields=[method.label,types[method.method_type]];
-        for(const [key,label] of [['bank_name','Bank'],['account_name','Account name'],['account_number','Account number'],['branch','Branch'],['routing_number','Routing number'],['wallet_provider','Wallet']]){
+        if(method.method_type!=='bank')return [method.label,types[method.method_type],method.instructions].filter(Boolean).join(String.fromCharCode(10));
+        const fields=[(method.bank_name||method.label)+' Account Details'];
+        for(const [key,label] of [['account_name','A/C Name'],['account_number','A/C Number'],['branch','Branch'],['routing_number','Routing Number']]){
             if(method[key])fields.push(label+': '+method[key]);
         }
-        if(method.instructions)fields.push(method.instructions);
-        return fields.filter(Boolean).join('\n');
+        return fields.join(String.fromCharCode(10));
     }
     async function copyMethod(method){
         const value=copyText(method);
@@ -66,14 +68,24 @@
         if(!methods.length){list.append(element('p','No payment methods saved.'));return;}
         for(const method of methods){
             const card=document.createElement('article');card.className='receiving-method-card';
-            card.append(element('strong',method.label),element('small',types[method.method_type]+(Number(method.is_active)?'':' · Inactive')));
+            card.append(element('strong',method.bank_name||method.label),element('small',types[method.method_type]+(Number(method.is_active)?'':' · Inactive')));
             const names=companyData.filter(company=>(method.company_ids||[]).map(Number).includes(Number(company.id))).map(company=>company.company_name);
             card.append(element('small',names.join(', ')||'No companies assigned'));
             const actions=document.createElement('div');
             const editButton=element('button','Edit'),copyButton=element('button','Copy');
             for(const button of [editButton,copyButton]){button.type='button';button.className='button button-secondary';}
             editButton.addEventListener('click',()=>edit(method));copyButton.addEventListener('click',()=>copyMethod(method));
-            actions.append(editButton,copyButton);card.append(actions);list.append(card);
+            if(method.method_type==='bank')actions.append(editButton);
+            else {
+                const remove=element('button','Delete');remove.type='button';remove.className='button button-secondary';
+                remove.addEventListener('click',async()=>{
+                    if(!window.confirm('Delete this payment method and its company assignments?'))return;
+                    const body=new FormData();body.set('id',method.id);
+                    try{await request('delete_receiving_method',body);await refresh();edit();message('Payment method deleted.');}
+                    catch(error){message(error.message,true);}
+                });actions.append(remove);
+            }
+            actions.append(copyButton);card.append(actions);list.append(card);
         }
     }
     async function refresh(){

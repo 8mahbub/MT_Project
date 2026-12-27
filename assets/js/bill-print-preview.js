@@ -33,33 +33,50 @@
             const space=document.createElement('div');space.className='bp-print-letterhead-space';
             space.style.height=settings.letterheadSpace+'mm';fragment.append(space);
         }
+        const title=document.createElement('h1');title.className='bp-print-bill-title';
+        title.textContent='Bill'+(challan.bill_number?' - '+challan.bill_number:'');fragment.append(title);
         const top=document.createElement('div');top.className='bp-print-header';
         const left=document.createElement('div');left.className='bp-print-left-info';
-        const title=document.createElement('h1');title.className='bp-print-title';title.style.textAlign='left';title.textContent=challan.bill_number||'Bill';left.append(title);
-        const date=document.createElement('div');date.className='bp-print-date';date.textContent='Date: '+formatDate(challan.created_at);left.append(date);
-        const ref=document.createElement('div');ref.textContent='Ref: '+(challan.reference_number||'N/A');left.append(ref);
-        const right=document.createElement('div');right.className='bp-print-recipient';const label=document.createElement('strong');label.textContent='Bill to';right.append(label);
-        const client=document.createElement('div');client.textContent=challan.company_name||challan.customer_name||'';right.append(client);
-        if(challan.company_name&&challan.customer_name){const person=document.createElement('div');person.textContent=challan.customer_name;right.append(person);}
+        const addLeft=(className,value)=>{const line=document.createElement('div');line.className=className;line.textContent=value;left.append(line);};
+        addLeft('bp-bill-date','Date: '+formatDate(challan.created_at));
+        addLeft('bp-bill-to','To,');
+        addLeft('bp-bill-client',challan.company_name||challan.customer_name||'');
+        if(challan.company_address)addLeft('bp-bill-address',challan.company_address);
+        if(challan.customer_name)addLeft('bp-bill-attention','Attention: '+challan.customer_name);
+        if(challan.subject)addLeft('bp-bill-subject','Subject: '+challan.subject);
+        const right=document.createElement('div');right.className='bp-print-right-info';
+        const refs=[...new Set((challan.items||[]).map(item=>item.to_number).filter(Boolean))];
+        const refTable=document.createElement('dl');refTable.className='bp-print-ref-table';
+        for(const [label,value] of [['PO Number',challan.po_number||''],['Reference Number',refs.join(', ')]]){
+            const row=document.createElement('div');row.className='bp-print-ref-row';
+            const key=document.createElement('dt'),val=document.createElement('dd');key.textContent=label;val.textContent=value;row.append(key,val);refTable.append(row);
+        }
+        right.append(refTable);
         if((challan.receiving_methods||[]).length){
             const payments=document.createElement('div');payments.className='bp-print-payment-methods';
             const heading=document.createElement('strong');heading.textContent='Payment method';payments.append(heading);
             for(const method of challan.receiving_methods){
                 const entry=document.createElement('div');entry.className='bp-print-payment-method';
-                const name=document.createElement('div');name.textContent=method.label;entry.append(name);
-                for(const [key,label] of [['bank_name','Bank'],['account_name','Account name'],['account_number','Account number'],['branch','Branch'],['routing_number','Routing number'],['wallet_provider','Wallet']]){
-                    if(!method[key])continue;
-                    const line=document.createElement('div');line.textContent=label+': '+method[key];entry.append(line);
+                const name=document.createElement('div');
+                name.textContent=method.method_type==='bank'?(method.bank_name||method.label)+' Account Details':method.label;
+                entry.append(name);
+                if(method.method_type==='bank'){
+                    for(const [key,label] of [['account_name','A/C Name'],['account_number','A/C Number'],['branch','Branch'],['routing_number','Routing Number']]){
+                        if(!method[key])continue;
+                        const line=document.createElement('div');line.textContent=label+': '+method[key];entry.append(line);
+                    }
+                }else{
+                    for(const [key,label] of [['wallet_provider','Wallet'],['account_name','A/C Name'],['account_number','A/C Number']]){
+                        if(!method[key])continue;
+                        const line=document.createElement('div');line.textContent=label+': '+method[key];entry.append(line);
+                    }
+                    if(method.instructions){const line=document.createElement('div');line.className='bp-print-payment-instructions';line.textContent=method.instructions;entry.append(line);}
                 }
-                if(method.instructions){const line=document.createElement('div');line.className='bp-print-payment-instructions';line.textContent=method.instructions;entry.append(line);}
                 payments.append(entry);
             }
             right.append(payments);
         }
         top.append(left,right);fragment.append(top);
-        const subject=document.createElement('div');subject.className='bp-print-subject';subject.textContent=challan.subject||'';fragment.append(subject);
-        const refs=[...new Set((challan.items||[]).map(item=>item.to_number||item.project_name).filter(Boolean))];
-        if(refs.length){const line=document.createElement('div');line.textContent='TO Number: '+refs.join(', ');fragment.append(line);}
         return fragment;
     }
     function makeTable(){
