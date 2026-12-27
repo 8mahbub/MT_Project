@@ -332,9 +332,11 @@
         button.disabled=true;status.textContent='Preparing Excel file...';
         try{
             const safe=String(challan.bill_number||challan.id||'Bill').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100);
-            await window.PreviewXlsx.download({pages:[...document.querySelectorAll('.bp-preview-page')],collect:window.BillPreviewExcel.collect,
-                options:{paper:settings.paper,orientation:settings.orientation,margins:margins(settings.margin)?.box,pageNumbers:settings.pageNumbers},
-                filename:'Bill-'+safe+'.xlsx',sheetName:'Bill'});
+            const model=window.BillPreviewExcel.build([...document.querySelectorAll('.bp-preview-page')],{
+                paper:settings.paper,orientation:settings.orientation,margins:margins(settings.margin)?.box,
+                pageNumbers:settings.pageNumbers,widths:settings.widths
+            });
+            window.PreviewXlsx.downloadGrid({...model,filename:'Bill-'+safe+'.xlsx',sheetName:'Bill'});
             status.textContent='Excel file downloaded.';
         }catch(error){status.textContent='Excel export failed: '+error.message;console.error(error);}
         finally{button.disabled=false;}
