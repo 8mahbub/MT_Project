@@ -5,7 +5,7 @@
     const script = document.currentScript;
     const base = script ? new URL('.', script.src) : new URL('.', location.href);
     const css = document.createElement('link');
-    css.rel = 'stylesheet'; css.href = new URL('../css/reminders.css?v=20261227-floating-panel', base).href; document.head.append(css);
+    css.rel = 'stylesheet'; css.href = new URL('../css/reminders.css?v=20261227-resizable-panel', base).href; document.head.append(css);
     const $ = (selector, root = document) => root.querySelector(selector);
     let reminders = [], upcomingReminders = [], reminderHistory = [], notifications = [], unreadCount = 0, detailDialog, todoView = 'active', todoPipWindow = null, todoPipList = null, todoPipUpcomingList = null, todoPipMessage = null, todoPipView = 'active';
 
@@ -83,13 +83,14 @@
         const upcomingList = document.createElement('div'); upcomingList.className = 'todo-list'; upcomingList.id = 'todoUpcomingList'; upcomingList.hidden = true;
         const historyList = document.createElement('div'); historyList.className = 'todo-list'; historyList.id = 'todoHistoryList'; historyList.hidden = true;
         panel.append(header, form, message, tabs, list, upcomingList, historyList); const todoDock = document.createElement('section'); todoDock.className = 'todo-sidebar-dock'; todoDock.setAttribute('aria-label', 'To-Do workspace'); todoDock.append(launcherWrap); document.body.append(panel); const sidebar = document.querySelector('.sidebar'), sideNav = sidebar?.querySelector('.side-nav'); if (sideNav) sideNav.insertAdjacentElement('afterend', todoDock); else document.body.append(todoDock);
-        launcher.addEventListener('click', () => { if (launcherWrap.dataset.dragged === 'true') { launcherWrap.dataset.dragged = 'false'; return; } panel.hidden = !panel.hidden; if (!panel.hidden) setMinimized(false); launcher.setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) taskTitle.focus(); });
+        launcher.addEventListener('click', () => { if (launcherWrap.dataset.dragged === 'true') { launcherWrap.dataset.dragged = 'false'; return; } panel.hidden = !panel.hidden; if (!panel.hidden) { setMinimized(false); panel.style.left = ''; panel.style.top = ''; panel.style.right = ''; panel.style.bottom = ''; panel.style.transform = ''; } launcher.setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) taskTitle.focus(); });
         hideLauncher.addEventListener('click', () => { launcherWrap.classList.add('is-minimized'); panel.hidden = true; launcher.setAttribute('aria-expanded', 'false'); });
         restoreLauncher.addEventListener('click', () => launcherWrap.classList.remove('is-minimized'));
         function setMinimized(value) { panel.classList.toggle('is-collapsed', value); minimize.textContent = value ? '+' : '−'; minimize.title = value ? 'Expand To-Do' : 'Minimize To-Do'; minimize.setAttribute('aria-label', minimize.title); minimize.setAttribute('aria-expanded', String(!value)); }
         minimize.addEventListener('click', () => setMinimized(!panel.classList.contains('is-collapsed')));
         close.addEventListener('click', () => { panel.hidden = true; setMinimized(false); launcher.setAttribute('aria-expanded', 'false'); launcher.focus(); });
         makeDraggable(panel, header);
+        makeResizable(panel);
         form.addEventListener('submit', saveReminder);
         makeLauncherDraggable(launcherWrap, launcher);
         detailDialog = document.createElement('dialog'); detailDialog.className = 'reminder-detail-dialog'; document.body.append(detailDialog);
@@ -154,6 +155,42 @@
         const stop = () => { if (!drag) return; drag = null; panel.classList.remove('is-dragging');  };
         handle.addEventListener('pointerup', stop); handle.addEventListener('pointercancel', stop);
         window.addEventListener('resize', () => { if (panel.hidden || !panel.style.left) return; const rect = panel.getBoundingClientRect(); panel.style.left = `${Math.max(8, Math.min(window.innerWidth - panel.offsetWidth - 8, rect.left))}px`; panel.style.top = `${Math.max(8, Math.min(window.innerHeight - 60, rect.top))}px`; });
+    }
+    function makeResizable(panel) {
+        const directions = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+        directions.forEach(direction => {
+            const handle = document.createElement('span');
+            handle.className = 'todo-resize-handle todo-resize-' + direction;
+            handle.setAttribute('aria-hidden', 'true');
+            panel.append(handle);
+            let drag = null;
+            handle.addEventListener('pointerdown', event => {
+                if (event.button !== 0) return;
+                event.preventDefault(); event.stopPropagation();
+                const rect = panel.getBoundingClientRect();
+                drag = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+                panel.style.transform = 'none'; panel.style.right = 'auto'; panel.style.bottom = 'auto';
+                panel.style.left = rect.left + 'px'; panel.style.top = rect.top + 'px';
+                panel.style.width = rect.width + 'px'; panel.style.height = rect.height + 'px';
+                handle.setPointerCapture(event.pointerId);
+                panel.classList.add('is-resizing');
+            });
+            handle.addEventListener('pointermove', event => {
+                if (!drag) return;
+                const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+                const minWidth = Math.min(320, window.innerWidth - 16), minHeight = Math.min(220, window.innerHeight - 16);
+                let left = drag.left, right = drag.right, top = drag.top, bottom = drag.bottom;
+                if (direction.includes('w')) left = Math.max(8, Math.min(right - minWidth, drag.left + dx));
+                if (direction.includes('e')) right = Math.min(window.innerWidth - 8, Math.max(left + minWidth, drag.right + dx));
+                if (direction.includes('n')) top = Math.max(8, Math.min(bottom - minHeight, drag.top + dy));
+                if (direction.includes('s')) bottom = Math.min(window.innerHeight - 8, Math.max(top + minHeight, drag.bottom + dy));
+                panel.style.left = left + 'px'; panel.style.top = top + 'px';
+                panel.style.width = (right - left) + 'px'; panel.style.height = (bottom - top) + 'px';
+            });
+            const stop = () => { drag = null; panel.classList.remove('is-resizing'); };
+            handle.addEventListener('pointerup', stop); handle.addEventListener('pointercancel', stop);
+            handle.addEventListener('lostpointercapture', stop);
+        });
     }
     function restorePosition(panel) {
         try { const saved = JSON.parse(localStorage.getItem('mtTodoPosition') || 'null'); if (saved?.left && saved?.top) { panel.style.left = saved.left; panel.style.top = saved.top; panel.style.right = 'auto'; panel.style.bottom = 'auto'; } } catch {}

@@ -126,34 +126,27 @@
 .todo-sidebar-dock .todo-launcher{width:100%;justify-content:flex-start;border-radius:7px;padding:8px 10px;box-shadow:none}
 .todo-sidebar-dock .todo-hide-launcher{display:grid;place-items:center;width:27px;height:27px;border:1px solid #ffffff50;border-radius:6px;background:#ffffff12;color:#fff;font-size:15px;cursor:pointer}
 .todo-sidebar-dock .todo-restore-launcher{padding:8px 10px;border:0;border-radius:7px;background:#1d3554;color:#fff;font-size:10px;font-weight:800;cursor:pointer}
-.todo-sidebar-dock .todo-panel{position:static;width:100%;max-height:min(42vh,420px);border-color:#ffffff22;border-radius:10px;box-shadow:0 8px 24px #07172b55}
-.todo-sidebar-dock .todo-panel[hidden]{display:none}
-.todo-sidebar-dock .todo-panel-header{cursor:default;padding:9px 10px}
-.todo-sidebar-dock .todo-panel-header small{font-size:8px}
-.todo-sidebar-dock .todo-form{gap:6px;padding:9px}
-.todo-sidebar-dock .todo-tabs{padding:6px 8px 0}
-.todo-sidebar-dock .todo-list{min-height:42px;max-height:17vh;padding:5px 8px 8px}
 @media(max-width:700px){
   .todo-sidebar-dock{position:fixed;inset:0;z-index:1190;margin:0;pointer-events:none}
   .todo-sidebar-dock .todo-launcher-wrap{position:absolute;left:8px;top:48%;right:auto;bottom:auto;width:auto;transform:none;pointer-events:auto}
   .todo-sidebar-dock .todo-launcher{width:auto;padding:8px 12px;box-shadow:0 6px 18px #142a4535}
-  .todo-sidebar-dock .todo-panel{position:fixed;left:8px;top:10vh;right:auto;bottom:auto;width:min(360px,calc(100vw - 16px));max-height:75vh;pointer-events:auto}
-  .todo-sidebar-dock .todo-list{max-height:34vh}
 }
 
-/* The launcher stays in the sidebar; the workspace floats over the page. */
-.todo-panel{
-  position:fixed;left:50%;top:50%;right:auto;bottom:auto;
-  transform:translate(-50%,-50%);z-index:1300;
-  box-sizing:border-box;width:min(520px,calc(100vw - 24px));
-  max-height:85vh;max-height:85dvh;
-}
+/* Floating To-Do window */
+.todo-panel{position:fixed;left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);z-index:1300;box-sizing:border-box;width:min(520px,calc(100vw - 16px));max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px)}
 .todo-panel .todo-panel-header{cursor:move;touch-action:none;padding:13px 16px}
 .todo-panel .todo-list{min-height:0;max-height:none;overflow:auto}
-.todo-panel .todo-minimize{
-  width:28px;height:28px;border:0;border-radius:7px;
-  background:#ffffff20;color:#fff;font-size:19px;cursor:pointer;
-}
+.todo-panel .todo-minimize{width:28px;height:28px;border:0;border-radius:7px;background:#ffffff20;color:#fff;font-size:19px;cursor:pointer}
+.todo-panel.is-collapsed{height:auto!important}
 .todo-panel.is-collapsed>:not(.todo-panel-header){display:none!important}
-.todo-panel.is-dragging{user-select:none}
+.todo-panel.is-resizing{user-select:none}
+.todo-resize-handle{position:absolute;z-index:2;touch-action:none}
+.todo-resize-n,.todo-resize-s{left:9px;right:9px;height:6px;cursor:ns-resize}
+.todo-resize-n{top:0}.todo-resize-s{bottom:0}
+.todo-resize-e,.todo-resize-w{top:9px;bottom:9px;width:6px;cursor:ew-resize}
+.todo-resize-e{right:0}.todo-resize-w{left:0}
+.todo-resize-ne,.todo-resize-nw,.todo-resize-se,.todo-resize-sw{width:10px;height:10px}
+.todo-resize-ne{top:0;right:0;cursor:nesw-resize}.todo-resize-nw{top:0;left:0;cursor:nwse-resize}
+.todo-resize-se{bottom:0;right:0;cursor:nwse-resize}.todo-resize-sw{bottom:0;left:0;cursor:nesw-resize}
+.todo-panel.is-collapsed .todo-resize-handle{display:none}
 @media print{.todo-panel{display:none!important}}
