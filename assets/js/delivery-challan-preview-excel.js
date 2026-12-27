@@ -52,12 +52,12 @@
                 const date=left?.querySelector('.dc-print-date'),recipient=left?.querySelector('.dc-print-recipient');
                 const title=right?.querySelector('.dc-print-title'),refs=[...(right?.querySelectorAll('.dc-print-ref-row')||[])];
                 const leftRows=[];
-                if(date){const a=date.querySelector('strong'),b=date.querySelector('span');if(a&&b)leftRows.push({a,b});}
+                if(date)leftRows.push({el:date});
                 if(recipient)for(const el of recipient.children)if(el.innerText.trim())leftRows.push({el});
                 const rightRows=refs.map(r=>({a:r.querySelector('dt'),b:r.querySelector('dd')}));
                 for(let i=0;i<Math.max(leftRows.length,rightRows.length+1);i++){
                     const cells=[],l=leftRows[i],r=rightRows[i-1];
-                    if(l){if(l.a)cells.push(cell(l.a,0,0,l.a.innerText.replace(/:$/,''),{bold:true}),cell(l.b,1,split-1));else cells.push(cell(l.el,0,split-1));}
+                    if(l)cells.push(cell(l.el,0,split-1));
                     if(i===0&&title)cells.push(cell(title,split,last,undefined,{bold:true,align:'center'}));
                     if(r?.a&&r.b)cells.push(cell(r.a,split,refCut-1,undefined,{bold:true,edges:border}),cell(r.b,refCut,last,undefined,{edges:border}));
                     if(cells.length)push(cells);
@@ -92,9 +92,10 @@
                     const row=parseInt(getComputedStyle(el).gridRowStart)||1;
                     const lineWidth=Math.min(el.offsetWidth||measure(el.textContent||'',true),available);
                     const line=mark.repeat(Math.max(1,Math.floor(lineWidth/Math.max(1,measure(mark,true)))));
+                    const align=i===0?'left':i===parts.length-1?'right':'center';
                     sequence.set(row,el.classList.contains('dc-signature-line')?
-                        cell(el,start,next-1,line,{align:'center',bold:false,underline:false,edges:{}}):
-                        cell(el,start,next-1,el.innerText.trim(),{align:'center',edges:{}}));
+                        cell(el,start,next-1,line,{align,bold:false,underline:false,edges:{}}):
+                        cell(el,start,next-1,el.innerText.trim(),{align,edges:{}}));
                 }
                 sequences.push(sequence);
                 start=next;

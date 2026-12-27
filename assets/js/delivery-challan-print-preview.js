@@ -38,8 +38,7 @@
         const toNumbers=(challan.task_orders||[]).map(ref=>ref.to_number||'').filter(Boolean).join(' / ');
         const date=document.createElement('div');date.className='dc-print-date';
         const dateLabel=document.createElement('strong');dateLabel.textContent='Date:';
-        const dateValue=document.createElement('span');dateValue.textContent=formatDate(challan.created_at);
-        date.append(dateLabel,dateValue);left.append(date);
+        date.append(dateLabel,document.createTextNode(' '+formatDate(challan.created_at)));left.append(date);
         const recipient=document.createElement('div');recipient.className='dc-print-recipient';
         const to=document.createElement('div');to.textContent='To,';recipient.append(to);
         const company=document.createElement('div');company.textContent=String(challan.company_name||'').trim();recipient.append(company);

@@ -80,6 +80,9 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .dc-print-items td{overflow-wrap:anywhere;word-break:normal}
         .dc-print-signatures .dc-signature{width:100%;border:0;padding:0;display:grid;grid-template-rows:18px 26px auto auto auto auto;justify-items:center;text-align:center;overflow-wrap:anywhere;font-size:calc(10px * var(--dc-print-scale,1))}
         .dc-signature-line{grid-row:2;width:max-content;max-width:100%;align-self:end;border-top:1px solid #475467;color:transparent;line-height:0;white-space:nowrap;overflow:hidden;font-weight:700;user-select:none}
+        .dc-print-date{display:block}
+        .dc-print-signatures .dc-signature:first-child{justify-items:start;text-align:left}
+        .dc-print-signatures .dc-signature:last-child{justify-items:end;text-align:right}
         .dc-signature-caption{grid-row:3;padding-top:4px;font-weight:700}
         .dc-signature-assigned .dc-signature-caption{grid-row:1;padding:0}
         .dc-signature-caption:is(button){border:0;background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
@@ -123,7 +126,7 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
     <script src="assets/js/preview-xlsx.js?v=4" defer></script>
-    <script src="assets/js/delivery-challan-preview-excel.js?v=2" defer></script>
-    <script src="assets/js/delivery-challan-print-preview.js?v=20261228-signature-width" defer></script>
+    <script src="assets/js/delivery-challan-preview-excel.js?v=3" defer></script>
+    <script src="assets/js/delivery-challan-print-preview.js?v=20261228-date-alignment" defer></script>
 </body>
 </html>
