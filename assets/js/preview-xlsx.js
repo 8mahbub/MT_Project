@@ -52,7 +52,8 @@
             const f=index(fonts,fontMap,[s.font,s.size,s.bold,s.underline,s.color]);
             let fill=0;if(s.fill)fill=index(fills,fillMap,s.fill);
             const b=index(borders,borderMap,s.edges||{});
-            return '<xf numFmtId="'+(s.numberFormat==='decimal'?164:0)+'" fontId="'+f+'" fillId="'+fill+'" borderId="'+b+'" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1" applyNumberFormat="1"><alignment horizontal="'+(s.align||'left')+'" vertical="center" wrapText="1"/></xf>';
+            const indent=Number.isInteger(s.indent)&&s.indent>0&&s.indent<=15?' indent="'+s.indent+'"':'';
+            return '<xf numFmtId="'+(s.numberFormat==='decimal'?164:0)+'" fontId="'+f+'" fillId="'+fill+'" borderId="'+b+'" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1" applyNumberFormat="1"><alignment horizontal="'+(s.align||'left')+'" vertical="center" wrapText="1"'+indent+'/></xf>';
         });
         const fontXml=fonts.map(([f,size,b,u,c])=>'<font><sz val="'+size+'"/><name val="'+xml(f)+'"/><color rgb="FF'+c+'"/>'+(b?'<b/>':'')+(u?'<u/>':'')+'</font>').join('');
         const fillXml=fills.map(f=>f===null?'<fill><patternFill patternType="none"/></fill>':f==='gray125'?'<fill><patternFill patternType="gray125"/></fill>':'<fill><patternFill patternType="solid"><fgColor rgb="FF'+f+'"/><bgColor indexed="64"/></patternFill></fill>').join('');

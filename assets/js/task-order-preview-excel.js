@@ -9,10 +9,13 @@
         const px=((settings.orientation==='landscape'?paper[1]:paper[0])-m[1]-m[3])*96/25.4;
         const sum=weights.reduce((a,b)=>a+b,0),columnPixels=weights.map(w=>px*w/sum),last=count-1;
         const rows=[],breaks=[],style=global.PreviewXlsx.styleOf,ctx=document.createElement('canvas').getContext('2d');
+        // Use the item text as the single font reference for the entire worksheet.
+        const reference=main.tBodies?.[0]?.rows[0]&&[...main.tBodies[0].rows[0].cells].find(el=>!el.hidden&&getComputedStyle(el).display!=='none');
+        const {font,size}=style(reference||main.tHead.rows[0].cells[0]);
         const edge={color:'737D8B',kind:'thin'},border={top:edge,bottom:edge,left:edge,right:edge};
         const visible=el=>!el.hidden&&getComputedStyle(el).display!=='none';
         function cell(el,start,end,value,overrides={},numberFormat){
-            const st={...style(el),...overrides};if(numberFormat)st.numberFormat=numberFormat;
+            const st={...style(el),...overrides,font,size};if(numberFormat)st.numberFormat=numberFormat;
             return {start,end,value:value??el.innerText.trim(),style:st};
         }
         function push(cells,min=15){
@@ -34,6 +37,17 @@
             return best;
         }
         function full(el,overrides={}){if(el&&el.innerText.trim())push([cell(el,0,last,undefined,overrides)]);}
+        function textWidth(value,bold=false){
+            ctx.font=(bold?'bold ':'')+(size*4/3)+'px '+font;
+            return Math.max(0,...String(value).split('\n').map(line=>ctx.measureText(line).width));
+        }
+        function compact(el,value=el.innerText.trim(),overrides={}){
+            if(!value)return;
+            const needed=textWidth(value,Boolean(overrides.bold))+12;
+            let end=0,width=columnPixels[0];
+            while(end<last&&width<needed)width+=columnPixels[++end];
+            push([cell(el,0,end,value,{align:'left',edges:{},...overrides})]);
+        }
         function header(el){
             const title=el.querySelector('.to-view-title');if(title)full(title,{align:'center',bold:true,underline:true});
             const name=el.querySelector('.to-order-name-entry');if(name)full(name);
@@ -99,20 +113,37 @@
                 if(block.matches('.to-requisition-signatures')){
                     const parts=[...block.children];if(!parts.length)continue;gap();gap();
                     if(parts.length<=count){
-                        const cells=[];let start=0;
+                        const lines=[],titles=[];let start=0;
                         parts.forEach((el,j)=>{const next=j===parts.length-1?count:boundary((j+1)/parts.length,start+1,count-(parts.length-j-1));
-                            const title=el.querySelector('span')||el;cells.push(cell(title,start,next-1,undefined,{align:j===0?'left':'right',edges:{top:edge}}));start=next;});
-                        push(cells,20);
+                            const title=el.querySelector('span')||el;
+                            const available=columnPixels.slice(start,next).reduce((a,b)=>a+b,0)-12;
+                            const lineWidth=Math.min(el.offsetWidth||180,available);
+                            const mark='─',markWidth=Math.max(1,textWidth(mark));
+                            const line=mark.repeat(Math.max(1,Math.floor(lineWidth/markWidth)));
+                            const align=j===0?'left':'right';
+                            lines.push(cell(title,start,next-1,line,{align,bold:false,underline:false,edges:{}}));
+                            const space=Math.max(1,textWidth('   '));
+                            const indent=Math.max(0,Math.min(15,Math.round((lineWidth-textWidth(title.innerText,true))/2/space)));
+                            titles.push(cell(title,start,next-1,undefined,{align,bold:true,indent,edges:{}}));start=next;});
+                        push(lines);push(titles);
                     }else parts.forEach(x=>full(x));continue;
                 }
                 if(block.matches('.to-requisition-summary')){
                     for(const group of block.children){
                         const title=group.querySelector('.to-requisition-number');if(title)full(title,{bold:true});
                         const lines=[...group.querySelectorAll('.to-requisition-lines > *')];
-                        for(let j=0;j<lines.length;j+=3){if(count>1){const cut=boundary(.75,1,last);push([cell(lines[j],0,cut-1),cell(lines[j+2]||lines[j],cut,last,lines.slice(j+1,j+3).map(x=>x.innerText).join(' '),{align:'right'})]);}else full(lines[j]);}
+                        for(let j=0;j<lines.length;j+=3){
+                            compact(lines[j],lines.slice(j,j+3).map(x=>x.innerText.trim()).join(' '));
+                        }
                     }gap();continue;
                 }
-                full(block);gap();
+                if(block.matches('.to-reference-document-group')){
+                    const title=block.querySelector('.to-reference-document-title');
+                    const links=[...block.querySelectorAll('.to-reference-document-links a')];
+                    compact(block,[title?.innerText.trim(),links.map(a=>a.innerText.trim()).join(', ')].filter(Boolean).join(': '));
+                    gap();continue;
+                }
+                compact(block);gap();
             }
         });
         return {rows,columnPixels,options:{...settings,breaks}};
