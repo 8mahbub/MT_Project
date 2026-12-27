@@ -190,6 +190,7 @@
                 signature.append(caption);
                 if(name){
                     const person=document.createElement('span');person.className='bp-signature-name';person.textContent=name;signature.append(person);
+                    if(window.billCompanyName){const company=document.createElement('span');company.className='bp-signature-company';company.textContent=window.billCompanyName;signature.append(company);}
                     if(info[slot+'_designation']){const designation=document.createElement('span');designation.className='bp-signature-designation';designation.textContent=info[slot+'_designation'];signature.append(designation);}
                     if(slot==='prepared'&&info.prepared_mobile){const mobile=document.createElement('span');mobile.className='bp-signature-mobile';mobile.textContent=info.prepared_mobile;signature.append(mobile);}
                 }

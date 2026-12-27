@@ -106,12 +106,12 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
         .bp-print-payment-method{margin-top:5px;line-height:1.35}
         .bp-print-payment-instructions{white-space:pre-line}
         .bp-bill-signatures{align-items:start}
-        .bp-bill-signature{display:grid;grid-template-rows:18px 26px auto auto auto;justify-items:center;text-align:center;overflow-wrap:anywhere}
+        .bp-bill-signature{display:grid;grid-template-rows:18px 26px auto auto auto auto;justify-items:center;text-align:center;overflow-wrap:anywhere}
         .bp-signature-0{justify-items:start}.bp-signature-1{justify-items:center}.bp-signature-2{justify-items:end}
         .bp-signature-signline{grid-row:2;width:min(100%,42mm);align-self:end;border-top:1px solid #475467}
         .bp-signature-caption{grid-row:3;padding-top:4px}
         .bp-signature-assigned .bp-signature-caption{grid-row:1;padding-top:0}
-        .bp-signature-name{grid-row:3;font-weight:600}.bp-signature-designation{grid-row:4}.bp-signature-mobile{grid-row:5}
+        .bp-signature-name{grid-row:3;font-weight:600}.bp-signature-company{grid-row:4}.bp-signature-designation{grid-row:5}.bp-signature-mobile{grid-row:6}
         .bp-signature-caption-button{border:0;background:none;color:inherit;font:inherit;padding:4px 0 0;cursor:pointer;text-decoration:none}
         .bp-signature-assigned .bp-signature-caption-button{padding:0}
         .bp-signature-dialog{border:1px solid #cbd5e1;border-radius:10px;padding:18px;min-width:min(340px,90vw);color:#172b4d;background:white}
@@ -156,6 +156,6 @@ $companyAddress = (string)($companyProfile['address'] ?? '');
     <script>window.billPreviewId=<?= $billId ?>;window.billCompanyName=<?= json_encode($companyName, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;window.billCompanyAddress=<?= json_encode($companyAddress, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
     <script src="assets/js/ui-preferences.js?v=20261215-2" defer></script>
     <script src="assets/js/document-preview-controls.js?v=2" defer></script>
-    <script src="assets/js/bill-print-preview.js?v=15-signatories" defer></script>
+    <script src="assets/js/bill-print-preview.js?v=16-signatory-company" defer></script>
 </body>
 </html>
