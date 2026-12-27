@@ -5,7 +5,7 @@
     const script = document.currentScript;
     const base = script ? new URL('.', script.src) : new URL('.', location.href);
     const css = document.createElement('link');
-    css.rel = 'stylesheet'; css.href = new URL('../css/reminders.css?v=20261214-1', base).href; document.head.append(css);
+    css.rel = 'stylesheet'; css.href = new URL('../css/reminders.css?v=20261227-floating-panel', base).href; document.head.append(css);
     const $ = (selector, root = document) => root.querySelector(selector);
     let reminders = [], upcomingReminders = [], reminderHistory = [], notifications = [], unreadCount = 0, detailDialog, todoView = 'active', todoPipWindow = null, todoPipList = null, todoPipUpcomingList = null, todoPipMessage = null, todoPipView = 'active';
 
@@ -69,8 +69,8 @@
         const header = document.createElement('header'); header.className = 'todo-panel-header';
         const title = document.createElement('div'); title.append(safeText('strong', '', 'My To-Do List'), safeText('small', '', 'Tasks and reminders'));
         const headerActions = document.createElement('div'); headerActions.className = 'todo-header-actions';
-        const pip = document.createElement('button'); pip.type = 'button'; pip.className = 'todo-pip-open'; pip.textContent = 'Floating'; pip.title = 'Open To-Do in a floating window'; pip.addEventListener('click', openFloatingTodo);
-        const close = document.createElement('button'); close.type = 'button'; close.className = 'todo-close'; close.setAttribute('aria-label', 'Close To-Do panel'); close.textContent = '×'; headerActions.append(close); header.append(title, headerActions);
+        const minimize = document.createElement('button'); minimize.type = 'button'; minimize.className = 'todo-minimize'; minimize.textContent = '−'; minimize.title = 'Minimize To-Do'; minimize.setAttribute('aria-label', 'Minimize To-Do'); minimize.setAttribute('aria-expanded', 'true');
+        const close = document.createElement('button'); close.type = 'button'; close.className = 'todo-close'; close.setAttribute('aria-label', 'Close To-Do panel'); close.textContent = '×'; headerActions.append(minimize, close); header.append(title, headerActions);
         const form = document.createElement('form'); form.className = 'todo-form'; form.id = 'reminderForm';
         const taskTitle = document.createElement('input'); taskTitle.name = 'title'; taskTitle.maxLength = 190; taskTitle.placeholder = 'What do you need to do?'; taskTitle.required = true;
         const formActions = document.createElement('div'); formActions.className = 'todo-form-actions';
@@ -82,11 +82,14 @@
         const list = document.createElement('div'); list.className = 'todo-list'; list.id = 'todoList';
         const upcomingList = document.createElement('div'); upcomingList.className = 'todo-list'; upcomingList.id = 'todoUpcomingList'; upcomingList.hidden = true;
         const historyList = document.createElement('div'); historyList.className = 'todo-list'; historyList.id = 'todoHistoryList'; historyList.hidden = true;
-        panel.append(header, form, message, tabs, list, upcomingList, historyList); const todoDock = document.createElement('section'); todoDock.className = 'todo-sidebar-dock'; todoDock.setAttribute('aria-label', 'To-Do workspace'); todoDock.append(launcherWrap, panel); const sidebar = document.querySelector('.sidebar'), sideNav = sidebar?.querySelector('.side-nav'); if (sideNav) sideNav.insertAdjacentElement('afterend', todoDock); else document.body.append(todoDock);
-        launcher.addEventListener('click', () => { if (launcherWrap.dataset.dragged === 'true') { launcherWrap.dataset.dragged = 'false'; return; } panel.hidden = !panel.hidden; launcher.setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) taskTitle.focus(); });
+        panel.append(header, form, message, tabs, list, upcomingList, historyList); const todoDock = document.createElement('section'); todoDock.className = 'todo-sidebar-dock'; todoDock.setAttribute('aria-label', 'To-Do workspace'); todoDock.append(launcherWrap); document.body.append(panel); const sidebar = document.querySelector('.sidebar'), sideNav = sidebar?.querySelector('.side-nav'); if (sideNav) sideNav.insertAdjacentElement('afterend', todoDock); else document.body.append(todoDock);
+        launcher.addEventListener('click', () => { if (launcherWrap.dataset.dragged === 'true') { launcherWrap.dataset.dragged = 'false'; return; } panel.hidden = !panel.hidden; if (!panel.hidden) setMinimized(false); launcher.setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) taskTitle.focus(); });
         hideLauncher.addEventListener('click', () => { launcherWrap.classList.add('is-minimized'); panel.hidden = true; launcher.setAttribute('aria-expanded', 'false'); });
         restoreLauncher.addEventListener('click', () => launcherWrap.classList.remove('is-minimized'));
-        close.addEventListener('click', () => { panel.hidden = true; launcher.setAttribute('aria-expanded', 'false'); });
+        function setMinimized(value) { panel.classList.toggle('is-collapsed', value); minimize.textContent = value ? '+' : '−'; minimize.title = value ? 'Expand To-Do' : 'Minimize To-Do'; minimize.setAttribute('aria-label', minimize.title); minimize.setAttribute('aria-expanded', String(!value)); }
+        minimize.addEventListener('click', () => setMinimized(!panel.classList.contains('is-collapsed')));
+        close.addEventListener('click', () => { panel.hidden = true; setMinimized(false); launcher.setAttribute('aria-expanded', 'false'); launcher.focus(); });
+        makeDraggable(panel, header);
         form.addEventListener('submit', saveReminder);
         makeLauncherDraggable(launcherWrap, launcher);
         detailDialog = document.createElement('dialog'); detailDialog.className = 'reminder-detail-dialog'; document.body.append(detailDialog);
@@ -137,9 +140,9 @@
     function makeDraggable(panel, handle) {
         let drag = null;
         handle.addEventListener('pointerdown', event => {
-            if (event.target.closest('button')) return;
+            if (event.target.closest('button') || event.button !== 0) return;
             const rect = panel.getBoundingClientRect(); drag = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top };
-            panel.style.left = `${rect.left}px`; panel.style.top = `${rect.top}px`; panel.style.right = 'auto'; panel.style.bottom = 'auto';
+            panel.style.left = `${rect.left}px`; panel.style.top = `${rect.top}px`; panel.style.right = 'auto'; panel.style.bottom = 'auto'; panel.style.transform = 'none';
             handle.setPointerCapture(event.pointerId); panel.classList.add('is-dragging');
         });
         handle.addEventListener('pointermove', event => {
@@ -148,7 +151,7 @@
             const top = Math.max(8, Math.min(window.innerHeight - 60, drag.top + event.clientY - drag.y));
             panel.style.left = `${left}px`; panel.style.top = `${top}px`;
         });
-        const stop = () => { if (!drag) return; drag = null; panel.classList.remove('is-dragging'); localStorage.setItem('mtTodoPosition', JSON.stringify({ left: panel.style.left, top: panel.style.top })); };
+        const stop = () => { if (!drag) return; drag = null; panel.classList.remove('is-dragging');  };
         handle.addEventListener('pointerup', stop); handle.addEventListener('pointercancel', stop);
         window.addEventListener('resize', () => { if (panel.hidden || !panel.style.left) return; const rect = panel.getBoundingClientRect(); panel.style.left = `${Math.max(8, Math.min(window.innerWidth - panel.offsetWidth - 8, rect.left))}px`; panel.style.top = `${Math.max(8, Math.min(window.innerHeight - 60, rect.top))}px`; });
     }

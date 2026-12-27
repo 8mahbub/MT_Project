@@ -140,3 +140,20 @@
   .todo-sidebar-dock .todo-panel{position:fixed;left:8px;top:10vh;right:auto;bottom:auto;width:min(360px,calc(100vw - 16px));max-height:75vh;pointer-events:auto}
   .todo-sidebar-dock .todo-list{max-height:34vh}
 }
+
+/* The launcher stays in the sidebar; the workspace floats over the page. */
+.todo-panel{
+  position:fixed;left:50%;top:50%;right:auto;bottom:auto;
+  transform:translate(-50%,-50%);z-index:1300;
+  box-sizing:border-box;width:min(520px,calc(100vw - 24px));
+  max-height:85vh;max-height:85dvh;
+}
+.todo-panel .todo-panel-header{cursor:move;touch-action:none;padding:13px 16px}
+.todo-panel .todo-list{min-height:0;max-height:none;overflow:auto}
+.todo-panel .todo-minimize{
+  width:28px;height:28px;border:0;border-radius:7px;
+  background:#ffffff20;color:#fff;font-size:19px;cursor:pointer;
+}
+.todo-panel.is-collapsed>:not(.todo-panel-header){display:none!important}
+.todo-panel.is-dragging{user-select:none}
+@media print{.todo-panel{display:none!important}}
